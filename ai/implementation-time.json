@@ -1,6 +1,6 @@
 {
   "start_utc": "2026-12-13T21:37:25+00:00",
-  "recorded_utc": "2026-12-13T23:19:47+00:00",
+  "recorded_utc": "2026-12-13T23:35:11+00:00",
   "implementation_elapsed_seconds": 1119,
   "earlier_codex_turns_including_consultations_seconds": 2142,
   "commits_before_snapshot": [
@@ -28,7 +28,10 @@
     "2026-12-14T00:15:46+01:00 test: detect missing lock ordering with reversed heap order",
     "2026-12-14T00:16:58+01:00 fix: report read-only PostgreSQL sessions as not ready",
     "2026-12-14T00:17:37+01:00 fix: reject query parameters before processing bulk payments",
-    "2026-12-14T00:18:11+01:00 docs: include Uvicorn text responses in the 503 OpenAPI contract"
+    "2026-12-14T00:18:11+01:00 docs: include Uvicorn text responses in the 503 OpenAPI contract",
+    "2026-12-14T00:19:47+01:00 docs: archive follow-up AI reviews, fixes and session times",
+    "2026-12-14T00:33:22+01:00 fix: check the PostgreSQL privileges needed for payments in readiness",
+    "2026-12-14T00:34:08+01:00 fix: preserve default timeouts when PGOPTIONS sets other values"
   ],
   "initial_snapshot_utc": "2026-12-13T21:55:44+00:00",
   "implementation_end_utc": "2026-12-13T21:56:04.356000+00:00",
@@ -42,7 +45,7 @@
     "end_utc": "2026-12-13T22:11:12.911000+00:00",
     "elapsed_seconds": 343
   },
-  "total_elapsed_seconds": 6696,
+  "total_elapsed_seconds": 7489,
   "ci_and_publication": {
     "start_utc": "2026-12-13T22:13:29.471000+00:00",
     "end_utc": "2026-12-13T22:22:16.225000+00:00",
@@ -79,12 +82,22 @@
       "end_utc": "2026-12-13T23:13:43.816000+00:00",
       "elapsed_seconds": 338
     },
-    "second_review_fixes_through_snapshot": {
+    "second_review_fixes_push_and_ci": {
       "start_utc": "2026-12-13T23:14:12.339000+00:00",
-      "end_utc": "2026-12-13T23:19:47+00:00",
-      "elapsed_seconds": 335
+      "end_utc": "2026-12-13T23:21:12.032000+00:00",
+      "elapsed_seconds": 420
+    },
+    "codex_review_897ae19": {
+      "start_utc": "2026-12-13T23:21:24.356000+00:00",
+      "end_utc": "2026-12-13T23:27:22.289000+00:00",
+      "elapsed_seconds": 358
+    },
+    "third_review_fixes_through_snapshot": {
+      "start_utc": "2026-12-13T23:29:21.386000+00:00",
+      "end_utc": "2026-12-13T23:35:11+00:00",
+      "elapsed_seconds": 350
     }
   },
-  "latest_archived_message_utc": "2026-12-13T23:19:09.403Z",
+  "latest_archived_message_utc": "2026-12-13T23:35:07.110Z",
   "scope": "Elapsed time in recorded sessions through recorded_utc. ChatGPT consultations during Codex turns count once. Excludes gaps between turns, offline work and the push and CI run for this snapshot."
 }

@@ -157,6 +157,10 @@ asked Codex to implement the fixes and review `574b17b` again. The same
 session covers the follow-up tests and changes, including the experiment
 that removed `ORDER BY id` from a disposable copy.
 
+I asked Codex to review `897ae19` and fix two issues it found. Codex tested
+`/ready` and payment requests with restricted PostgreSQL roles, then checked
+the timeouts on pooled connections with different `PGOPTIONS` settings.
+
 - [Codex conversations](ai/codex.json)
 - [ChatGPT design and planning discussion](ai/chatgpt.json)
 - [ChatGPT README review](ai/chatgpt-review.json)
@@ -175,7 +179,7 @@ The review attachment is unchanged.
 
 ## Time and self-assessment
 
-**Time spent.** About 1 hour and 52 minutes in recorded AI sessions through
+**Time spent.** About 2 hours and 5 minutes in recorded AI sessions through
 the latest snapshot. The [timing log](ai/implementation-time.json) counts
 ChatGPT consultations within Codex sessions once. It excludes time between
 sessions, offline work and the push and CI run for this snapshot.
