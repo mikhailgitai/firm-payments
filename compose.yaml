@@ -11,6 +11,8 @@ services:
       retries: 30
     volumes:
       - demo-data:/var/lib/postgresql/data
+      - ./migrations/001_initial.sql:/docker-entrypoint-initdb.d/001_initial.sql:ro
+      - ./examples/seed.sql:/docker-entrypoint-initdb.d/002_seed.sql:ro
   api:
     build:
       context: .
