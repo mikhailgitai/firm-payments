@@ -41,6 +41,22 @@ def test_openapi(client):
         assert schema["components"]["schemas"][model]["additionalProperties"] is False
 
 
+def test_openapi_error_responses(client):
+    schema = client.get("/openapi.json").json()
+    responses = schema["paths"]["/v1/payments/bulk"]["post"]["responses"]
+    for status, model in [
+        ("400", "BodyError"), ("413", "BodyError"), ("422", "InvalidBatch"),
+        ("500", "ServiceError"), ("503", "ServiceError"),
+    ]:
+        body = responses[status]["content"]["application/json"]["schema"]
+        assert body["$ref"] == f"#/components/schemas/{model}"
+    assert "text/plain" in responses["413"]["content"]
+    models = schema["components"]["schemas"]
+    variants = models["InvalidBatch"]["properties"]["detail"]["anyOf"]
+    assert {"$ref": "#/components/schemas/Rejection"} in variants
+    assert {"type": "array", "items": {"$ref": "#/components/schemas/ValidationIssue"}} in variants
+
+
 def test_original_request(client, db, example):
     response = client.post("/v1/payments/bulk", json=example)
     assert response.status_code == 201
@@ -78,6 +94,7 @@ def test_rejected_request(client, db, example, change, code):
     assert response.status_code == 422
     if code:
         assert response.json()["detail"]["code"] == code
+        assert response.json()["detail"]["message"]
     assert_seed_unchanged(db)
 
 
@@ -145,6 +162,25 @@ def test_invalid_values_do_not_break_error_response(client, db, example, field, 
     assert error["loc"] == ["body", "payments", 0, field]
     assert set(error) == {"type", "loc", "msg"}
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
+
+
+def test_unreadable_integer_rejected_before_validation(client, db, example):
+    body = json.dumps(example).replace('"6250"', "9" * 4301)
+    response = client.post(
+        "/v1/payments/bulk", content=body, headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == 400
+    assert isinstance(response.json()["detail"], str)
+    assert_seed_unchanged(db)
+
+
+def test_json_syntax_error_has_validation_details(client, db):
+    response = client.post(
+        "/v1/payments/bulk", content=b'{"payments":', headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["type"] == "json_invalid"
+    assert_seed_unchanged(db)
 
 
 def test_full_batch_at_body_limit(client, db, example):

@@ -14,8 +14,12 @@ docker compose up --build --wait
 ```
 
 Open [Swagger UI](http://localhost:8000/docs) or use curl. To change the host port,
-set `API_PORT` in `.env` and adjust the URL. Each POST is a new payment instruction.
-Send this example once against a fresh database.
+set `API_PORT` in `.env` and adjust the URL. Send this example once against a
+fresh database.
+
+**Don't retry automatically after a timeout.** The server can finish the
+payment after the client stops waiting. Each POST is a new instruction,
+so sending the same request again can debit the payer twice.
 
 ```sh
 curl -i -H 'Content-Type: application/json' --data-binary @examples/request.json http://localhost:8000/v1/payments/bulk
@@ -98,10 +102,13 @@ checks that all balances and payments match their original state.
   fractional digits. The parser converts digits directly to cents. The largest
   supported amount or balance is $21,474,836.47, the limit of the supplied
   integer columns. Firm UUIDs are stored as canonical lowercase text.
-- Invalid input returns `422`. Validation errors give the field location, error
-  type and message. Echoing rejected input could break JSON serialization for
-  out-of-range numbers or invalid Unicode. Business rejections include a `detail.code` such as
-  `insufficient_funds`, `firm_not_found` or `balance_overflow`.
+- Reading the body can fail before validation. For example, an integer literal
+  beyond Python's digit limit produces `400` with a string in `detail`.
+- For `422`, check the shape of `detail`. A list contains validation errors,
+  each with `loc`, `type` and `msg`. This includes JSON syntax errors. The API
+  omits rejected values so that invalid Unicode or numbers won't break the
+  error response. An object contains a business rejection with a `message`
+  and a `code` such as `insufficient_funds`, `firm_not_found` or `balance_overflow`.
 - Each process can use up to 10 database connections with 20 queued waiters.
   The demo allows 2 seconds to acquire a connection, 2 seconds per lock wait
   and 5 seconds per SQL statement. These are starting values. Pool exhaustion

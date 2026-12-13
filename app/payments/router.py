@@ -7,6 +7,7 @@ from psycopg_pool import PoolTimeout, TooManyRequests
 
 from ..json_request import UniqueKeysRoute
 from .batch import PaymentBatch
+from .responses import BodyError, InvalidBatch, ServiceError
 from .service import CommitOutcomeUnknown, PaymentRejected, process_batch
 
 router = APIRouter(route_class=UniqueKeysRoute)
@@ -18,11 +19,15 @@ logger = logging.getLogger("uvicorn.error")
     status_code=201,
     response_class=Response,
     responses={
-        400: {"description": "Duplicate JSON key or unreadable request body"},
-        413: {"description": "Request body exceeds 4 MiB"},
-        422: {"description": "Invalid request or rejected payment batch"},
-        503: {"description": "Service busy or database timeout"},
-        500: {"description": "Unexpected failure or unknown commit outcome"},
+        400: {"model": BodyError, "description": "Duplicate JSON key or unreadable request body"},
+        413: {
+            "model": BodyError,
+            "description": "Request body exceeds 4 MiB",
+            "content": {"text/plain": {"schema": {"type": "string"}}},
+        },
+        422: {"model": InvalidBatch, "description": "Validation errors or a rejected payment batch"},
+        500: {"model": ServiceError, "description": "Database failure or unknown commit outcome"},
+        503: {"model": ServiceError, "description": "Service busy or database timeout"},
     },
 )
 def create_payments(batch: PaymentBatch, request: Request) -> Response:
