@@ -1,6 +1,6 @@
 {
   "start_utc": "2026-12-13T21:37:25+00:00",
-  "recorded_utc": "2026-12-13T22:20:13+00:00",
+  "recorded_utc": "2026-12-13T23:19:47+00:00",
   "implementation_elapsed_seconds": 1119,
   "earlier_codex_turns_including_consultations_seconds": 2142,
   "commits_before_snapshot": [
@@ -18,7 +18,17 @@
     "2026-12-13T23:07:46+01:00 fix: safely serialize validation errors for invalid payment input",
     "2026-12-13T23:08:57+01:00 test: catch payer-first locking with reversed concurrent transfers",
     "2026-12-13T23:10:58+01:00 docs: record independent review, fixes and verification time",
-    "2026-12-13T23:17:16+01:00 ci: run the Docker Compose test suite on pull requests and pushes to main"
+    "2026-12-13T23:17:16+01:00 ci: run the Docker Compose test suite on pull requests and pushes to main",
+    "2026-12-13T23:20:18+01:00 docs: record CI setup, publication preparation and time",
+    "2026-12-14T00:00:18+01:00 fix: reject unknown fields on payment batches and entries",
+    "2026-12-14T00:01:11+01:00 fix: reject duplicate keys while decoding payment JSON",
+    "2026-12-14T00:02:13+01:00 fix: bound request bytes and payment description length",
+    "2026-12-14T00:03:29+01:00 docs: describe payment errors in OpenAPI and explain client timeouts",
+    "2026-12-14T00:04:27+01:00 fix: check database and payment schema readiness in Compose",
+    "2026-12-14T00:15:46+01:00 test: detect missing lock ordering with reversed heap order",
+    "2026-12-14T00:16:58+01:00 fix: report read-only PostgreSQL sessions as not ready",
+    "2026-12-14T00:17:37+01:00 fix: reject query parameters before processing bulk payments",
+    "2026-12-14T00:18:11+01:00 docs: include Uvicorn text responses in the 503 OpenAPI contract"
   ],
   "initial_snapshot_utc": "2026-12-13T21:55:44+00:00",
   "implementation_end_utc": "2026-12-13T21:56:04.356000+00:00",
@@ -32,10 +42,49 @@
     "end_utc": "2026-12-13T22:11:12.911000+00:00",
     "elapsed_seconds": 343
   },
-  "total_elapsed_seconds": 4416,
+  "total_elapsed_seconds": 6696,
   "ci_and_publication": {
     "start_utc": "2026-12-13T22:13:29.471000+00:00",
-    "end_utc": "2026-12-13T22:20:13+00:00",
-    "elapsed_seconds": 404
-  }
+    "end_utc": "2026-12-13T22:22:16.225000+00:00",
+    "elapsed_seconds": 527
+  },
+  "follow_up_sessions": {
+    "self_payment_clarification": {
+      "start_utc": "2026-12-13T22:32:31.111000+00:00",
+      "end_utc": "2026-12-13T22:32:49.574000+00:00",
+      "elapsed_seconds": 18
+    },
+    "chatgpt_review_0d18f85": {
+      "start_utc": "2026-12-13T22:38:45.784000+00:00",
+      "end_utc": "2026-12-13T22:47:25.377000+00:00",
+      "elapsed_seconds": 520
+    },
+    "codex_review_0d18f85": {
+      "start_utc": "2026-12-13T22:48:31.731000+00:00",
+      "end_utc": "2026-12-13T22:55:32.761000+00:00",
+      "elapsed_seconds": 421
+    },
+    "first_review_fixes": {
+      "start_utc": "2026-12-13T22:58:16.736000+00:00",
+      "end_utc": "2026-12-13T23:05:26.282000+00:00",
+      "elapsed_seconds": 430
+    },
+    "first_review_push_and_ci": {
+      "start_utc": "2026-12-13T23:05:50.025000+00:00",
+      "end_utc": "2026-12-13T23:07:24.904000+00:00",
+      "elapsed_seconds": 95
+    },
+    "codex_review_574b17b": {
+      "start_utc": "2026-12-13T23:08:06.261000+00:00",
+      "end_utc": "2026-12-13T23:13:43.816000+00:00",
+      "elapsed_seconds": 338
+    },
+    "second_review_fixes_through_snapshot": {
+      "start_utc": "2026-12-13T23:14:12.339000+00:00",
+      "end_utc": "2026-12-13T23:19:47+00:00",
+      "elapsed_seconds": 335
+    }
+  },
+  "latest_archived_message_utc": "2026-12-13T23:19:09.403Z",
+  "scope": "Elapsed time in recorded sessions through recorded_utc. ChatGPT consultations during Codex turns count once. Excludes gaps between turns, offline work and the push and CI run for this snapshot."
 }

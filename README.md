@@ -147,10 +147,17 @@ Codex wrote the service and ran the tests. ChatGPT reviewed the wording of this
 README and, in a separate chat, reviewed the implementation at `98cc19f`.
 Codex reproduced the three findings and tested the fixes.
 
-- [Codex conversation](ai/codex.json)
+After publication, ChatGPT reviewed `0d18f85` from the public repository.
+In a separate Codex session I requested another review of `0d18f85`, then
+asked Codex to implement the fixes and review `574b17b` again. The same
+session covers the follow-up tests and changes, including the experiment
+that removed `ORDER BY id` from a disposable copy.
+
+- [Codex conversations](ai/codex.json)
 - [ChatGPT design and planning discussion](ai/chatgpt.json)
 - [ChatGPT README review](ai/chatgpt-review.json)
 - [Independent code review](ai/review-98cc19f/chatgpt.json) and [the exact attachment](ai/review-98cc19f/firm-payments-98cc19f.txt)
+- [ChatGPT review of the public repository at 0d18f85](ai/review-0d18f85/chatgpt.json)
 
 The Codex transcript contains the user messages and visible replies, including
 progress updates, through the latest archive snapshot. The ChatGPT files pair
@@ -164,9 +171,9 @@ The review attachment is unchanged.
 
 ## Time and self-assessment
 
-**Time spent.** Under 3 hours of recorded AI sessions. The
-[timing log](ai/implementation-time.json) tracks planning, implementation,
-independent review and follow-up work. It excludes time between sessions
-and any offline review.
+**Time spent.** About 1 hour and 52 minutes in recorded AI sessions through
+the latest snapshot. The [timing log](ai/implementation-time.json) counts
+ChatGPT consultations within Codex sessions once. It excludes time between
+sessions, offline work and the push and CI run for this snapshot.
 
 **How proud are you of your work?** Pending my review.
