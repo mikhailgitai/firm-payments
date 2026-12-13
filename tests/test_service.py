@@ -71,6 +71,33 @@ def test_combined_credit_would_overflow(db, pool, firms):
     assert snapshot(db) == before
 
 
+def test_incomplete_update_rolls_back_whole_batch(db, pool, firms):
+    payer, first, second = firms
+    batch = make_batch(payer, (first, "2", "one"), (second, "1", "two"))
+    before = snapshot(db)
+    # PostgreSQL skips one row without raising a SQL error.
+    db.execute("""
+        CREATE FUNCTION test_skip_row() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            RETURN NULL;
+        END $$;
+        CREATE TRIGGER skip_one BEFORE UPDATE ON firms FOR EACH ROW
+            WHEN (OLD.id = 2) EXECUTE FUNCTION test_skip_row()
+    """)
+    try:
+        with pytest.raises(RuntimeError, match="Unexpected number of updated balances"):
+            process_batch(pool, batch)
+        assert snapshot(db) == before
+    finally:
+        db.execute("DROP FUNCTION test_skip_row() CASCADE")
+
+    process_batch(pool, batch)
+    assert snapshot(db) == (
+        [4_999_700, 50_200, 200_100],
+        [(1, 2, 200, "one"), (1, 3, 100, "two")],
+    )
+
+
 def test_insert_failure_rolls_back_balance_updates(db, pool, firms, monkeypatch):
     payer, first, second = firms
     before = snapshot(db)
