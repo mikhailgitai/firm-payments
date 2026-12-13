@@ -47,11 +47,18 @@ use `docker compose down --volumes` only if you want to delete the demo database
 ```sh
 ./test.sh
 ./test.sh tests/test_concurrency.py -v
+./test.sh --coverage
 ```
 
 Each run builds a separate Compose project with a disposable PostgreSQL database.
 The script waits for both API processes to start and removes the test environment
 on exit. It leaves the demo running with its balances intact.
+
+With `--coverage`, the script combines line and branch coverage of `app/`
+from pytest and both API processes. Open `coverage/html/index.html` to see
+which lines ran. GitHub Actions runs this command on pull requests and
+pushes to `main`. The job summary shows the totals and a breakdown by module.
+The `coverage` artifact includes the HTML report and `coverage.json`.
 
 ## Why the transaction works
 
@@ -94,6 +101,12 @@ the sample data would normally be read in ID order.
 The rollback test reads the updated balances inside the transaction, then
 forces an insert failure with a test-only constraint. An independent connection
 checks that all balances and payments match their original state.
+
+Test triggers also make PostgreSQL skip a balance update or a payment insert
+without raising an error. Both cases must roll back the batch. A deferred
+trigger tests an explicit rejection at commit. A separate boundary test
+credits the last cent a recipient can accept and checks that one more cent
+would fail without changing either balance.
 
 ## Assumptions and failure handling
 

@@ -1,0 +1,24 @@
+x-api: &api
+  build:
+    target: test
+  command: [coverage, run, -m, uvicorn, "app.main:create_app", --factory, --host, "0.0.0.0", --port, "8000", --limit-concurrency, "64"]
+  # Let Uvicorn exit cleanly so coverage.py saves its data before we combine it.
+  stop_signal: SIGINT
+  volumes:
+    - measurements:/measurements
+
+services:
+  api-one:
+    <<: *api
+    environment:
+      COVERAGE_FILE: /measurements/.coverage.api-one
+  api-two:
+    <<: *api
+    environment:
+      COVERAGE_FILE: /measurements/.coverage.api-two
+  tests:
+    volumes:
+      - measurements:/measurements
+
+volumes:
+  measurements:

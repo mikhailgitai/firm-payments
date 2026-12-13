@@ -16,5 +16,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Run tests with Docker Compose
-        run: ./test.sh
+      - name: Run tests and measure line and branch coverage
+        run: |
+          ./test.sh --coverage
+          cat coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: error
