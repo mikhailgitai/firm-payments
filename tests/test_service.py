@@ -1,7 +1,9 @@
 from uuid import uuid4
 
+import psycopg
 import pytest
 
+from app.payments import repository
 from app.payments.batch import PaymentBatch
 from app.payments.service import PaymentRejected, process_batch
 
@@ -67,3 +69,34 @@ def test_combined_credit_would_overflow(db, pool, firms):
         process_batch(pool, batch)
     assert caught.value.code == "balance_overflow"
     assert snapshot(db) == before
+
+
+def test_insert_failure_rolls_back_balance_updates(db, pool, firms, monkeypatch):
+    payer, first, second = firms
+    before = snapshot(db)
+    batch = make_batch(payer, (first, "2", "normal"), (second, "1", "reject in DB"))
+    insert = repository.insert_payments
+    observed = []
+
+    def observe_before_insert(connection, request, locked_firms):
+        observed.append(snapshot(connection))
+        insert(connection, request, locked_firms)
+
+    db.execute(
+        "ALTER TABLE payments ADD CONSTRAINT test_reject_description "
+        "CHECK (description <> 'reject in DB')"
+    )
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(repository, "insert_payments", observe_before_insert)
+            with pytest.raises(psycopg.errors.CheckViolation) as failure:
+                process_batch(pool, batch)
+        assert failure.value.sqlstate == "23514"
+        assert failure.value.diag.constraint_name == "test_reject_description"
+        assert observed == [([4_999_700, 50_200, 200_100], [])]
+        assert snapshot(db) == before
+    finally:
+        db.execute("ALTER TABLE payments DROP CONSTRAINT test_reject_description")
+
+    process_batch(pool, make_batch(payer, (second, "1", "retry with valid input")))
+    assert snapshot(db) == ([4_999_900, 50_000, 200_100], [(1, 3, 100, "retry with valid input")])
