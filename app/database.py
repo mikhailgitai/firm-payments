@@ -9,6 +9,11 @@ def configure_connection(connection: Connection) -> None:
 
 
 def create_pool(database_url: str) -> ConnectionPool:
+    # PostgreSQL applies -c settings in order. Let PGOPTIONS override either default.
+    options = "-c lock_timeout=2000 -c statement_timeout=5000"
+    if extra_options := os.getenv("PGOPTIONS"):
+        options += f" {extra_options}"
+
     return ConnectionPool(
         database_url,
         open=False,
@@ -16,7 +21,7 @@ def create_pool(database_url: str) -> ConnectionPool:
         max_size=10,
         timeout=2,
         max_waiting=20,
-        kwargs={"options": os.getenv("PGOPTIONS", "-c lock_timeout=2000 -c statement_timeout=5000")},
+        kwargs={"options": options},
         configure=configure_connection,
     )
 
