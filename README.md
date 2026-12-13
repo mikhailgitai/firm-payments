@@ -86,6 +86,8 @@ checks that all balances and payments match their original state.
 
 - One batch holds 1 to 1,000 payments. Repeated recipients and identical entries
   are valid. A firm cannot pay itself. Each description is required.
+- Each key must appear only once within a JSON object. If a payment specifies
+  two amounts, the API rejects the whole batch with `400`.
 - Unknown fields on the batch or any payment reject the whole request with
   `422`. This includes options the API doesn't support, such as `dry_run` or `currency`.
 - Amounts are positive USD strings of up to 32 characters with at most two

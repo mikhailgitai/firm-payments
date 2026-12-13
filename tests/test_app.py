@@ -101,6 +101,34 @@ def test_unknown_fields_reject_entire_batch(client, db, example, path, value):
 
 
 @pytest.mark.parametrize(
+    "key, replacement",
+    [
+        ('"payments":', '"payments": [], "payments":'),
+        ('"amount":', '"amount": "1.00", "amount":'),
+        ('"amount":', r'"amount": "1.00", "\u0061mount":'),
+    ],
+)
+def test_duplicate_json_keys_reject_entire_batch(client, db, example, key, replacement):
+    body = json.dumps(example).replace(key, replacement, 1)
+    response = client.post(
+        "/v1/payments/bulk", content=body, headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == 400
+    assert response.json() == {"detail": "Duplicate JSON key"}
+    assert_seed_unchanged(db)
+
+
+def test_identical_payment_objects_remain_valid(client, db, example):
+    example["payments"] = [example["payments"][0]] * 2
+    response = client.post("/v1/payments/bulk", json=example)
+    assert response.status_code == 201
+    assert db.execute("SELECT amount_cents FROM payments").fetchall() == [(625_000,), (625_000,)]
+    assert db.execute("SELECT balance_cents FROM firms ORDER BY id").fetchall() == [
+        (3_750_000,), (50_000,), (1_450_000,),
+    ]
+
+
+@pytest.mark.parametrize(
     "field, raw_value",
     [("amount", "1e400"), ("description", r'"\ud800"')],
 )

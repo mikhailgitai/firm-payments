@@ -5,10 +5,11 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from psycopg.errors import DeadlockDetected, LockNotAvailable, QueryCanceled
 from psycopg_pool import PoolTimeout, TooManyRequests
 
+from ..json_request import UniqueKeysRoute
 from .batch import PaymentBatch
 from .service import CommitOutcomeUnknown, PaymentRejected, process_batch
 
-router = APIRouter()
+router = APIRouter(route_class=UniqueKeysRoute)
 logger = logging.getLogger("uvicorn.error")
 
 
@@ -17,6 +18,7 @@ logger = logging.getLogger("uvicorn.error")
     status_code=201,
     response_class=Response,
     responses={
+        400: {"description": "Duplicate JSON key or unreadable request body"},
         422: {"description": "Invalid request or rejected payment batch"},
         503: {"description": "Service busy or database timeout"},
         500: {"description": "Unexpected failure or unknown commit outcome"},
