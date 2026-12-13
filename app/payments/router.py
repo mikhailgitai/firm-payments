@@ -46,14 +46,18 @@ def create_payments(batch: PaymentBatch, request: Request) -> Response:
     try:
         process_batch(request.app.state.pool, batch)
     except PaymentRejected as error:
+        request.state.payment_reason = error.code
         raise HTTPException(422, detail={"code": error.code, "message": str(error)}) from error
     except (PoolTimeout, TooManyRequests, LockNotAvailable, QueryCanceled, DeadlockDetected) as error:
+        request.state.payment_reason = "database_busy"
         logger.warning("event=database_busy reason=%s", type(error).__name__)
         raise HTTPException(503, detail={"code": "database_busy"}) from error
     except CommitOutcomeUnknown as error:
+        request.state.payment_reason = "commit_outcome_unknown"
         logger.error("event=commit_outcome_unknown payments=%d", len(batch.payments))
         raise HTTPException(500, detail={"code": "commit_outcome_unknown"}) from error
     except psycopg.Error as error:
+        request.state.payment_reason = "database_error"
         logger.error("event=database_error sqlstate=%s", error.sqlstate)
         raise HTTPException(500, detail={"code": "database_error"}) from error
     return Response(status_code=201)

@@ -76,13 +76,16 @@ def test_original_request(client, db, example):
         (None, None),
     ],
 )
-def test_rejected_request(client, db, example, change, code):
+def test_rejected_request(client, db, example, change, code, events):
     if change:
         example["payments"][-1].update(change)
     else:
         example["payments"] = []
     response = client.post("/v1/payments/bulk", json=example)
     assert response.status_code == 422
+    event, = events()
+    assert event["outcome"] == ("business_rejected" if code else "validation_error")
+    assert event["reason"] == code
     if code:
         assert response.json()["detail"]["code"] == code
         assert response.json()["detail"]["message"]
@@ -324,11 +327,12 @@ def test_lock_timeout_and_recovery(client, db, example, events):
         assert response.json()["detail"]["code"] == "database_busy"
         event, = events()
         assert event["status"] == 503 and event["duration_ms"] >= 1900
+        assert (event["outcome"], event["reason"]) == ("server_error", "database_busy")
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
     assert client.post("/v1/payments/bulk", json=example).status_code == 201
 
 
-def test_confirmed_commit_rejection_is_database_error(client, db, example):
+def test_confirmed_commit_rejection_is_database_error(client, db, example, events):
     # Fail at COMMIT with a known SQLSTATE while the connection is still healthy.
     db.execute("""
         CREATE FUNCTION test_reject_commit() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -342,6 +346,8 @@ def test_confirmed_commit_rejection_is_database_error(client, db, example):
         response = client.post("/v1/payments/bulk", json=example)
         assert response.status_code == 500
         assert response.json() == {"detail": {"code": "database_error"}}
+        event, = events()
+        assert event["reason"] == "database_error"
         assert_seed_unchanged(db)
     finally:
         db.execute("DROP FUNCTION test_reject_commit() CASCADE")
@@ -350,7 +356,7 @@ def test_confirmed_commit_rejection_is_database_error(client, db, example):
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (3,)
 
 
-def test_lost_commit_acknowledgement_does_not_repeat_batch(client, db, example, monkeypatch):
+def test_lost_commit_acknowledgement_does_not_repeat_batch(client, db, example, monkeypatch, events):
     transaction = psycopg.Connection.transaction
 
     @contextmanager
@@ -363,5 +369,7 @@ def test_lost_commit_acknowledgement_does_not_repeat_batch(client, db, example, 
     response = client.post("/v1/payments/bulk", json=example)
     assert response.status_code == 500
     assert response.json()["detail"]["code"] == "commit_outcome_unknown"
+    event, = events()
+    assert event["reason"] == "commit_outcome_unknown"
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (3,)
     assert db.execute("SELECT balance_cents FROM firms WHERE id=1").fetchone() == (3_674_875,)

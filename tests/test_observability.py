@@ -13,15 +13,29 @@ def test_completion_events_exclude_request_data(client, db, example, events):
     assert client.post(path + "?private=query-secret", json=example).status_code == 400
     assert client.get("/path-secret").status_code == 404
     assert client.get("/ready").status_code == 204
+    assert client.get("/ready/", follow_redirects=False).status_code == 307
     records = events()
     assert [(e["method"], e["route"], e["status"]) for e in records] == [
         ("POST", path, 201), ("POST", path, 400), ("GET", "unmatched", 404), ("GET", "/ready", 204),
+        ("GET", "unmatched", 307),
+    ]
+    assert [e["outcome"] for e in records] == [
+        "success", "client_error", "client_error", "success", "redirect",
     ]
     assert all(e["duration_ms"] >= 0 for e in records)
     for value in (
         "query-secret", "path-secret", example["payer_firm_uuid"], *example["payments"][0].values(),
     ):
         assert value not in json.dumps(records)
+
+
+def test_balance_overflow_logs_only_the_business_code(client, db, example, events):
+    db.execute("UPDATE firms SET balance_cents = 2147483647 WHERE id = 2")
+    response = client.post("/v1/payments/bulk", json=example)
+    assert response.status_code == 422
+    event, = events()
+    assert (event["outcome"], event["reason"]) == ("business_rejected", "balance_overflow")
+    assert response.json()["detail"]["message"] not in json.dumps(event)
 
 
 def test_duration_includes_final_stream_chunk(monkeypatch, events):

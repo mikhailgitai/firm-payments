@@ -18,6 +18,18 @@ MAX_BODY_BYTES = 4 * 1024 * 1024
 logger = logging.getLogger("uvicorn.error")
 
 
+def response_outcome(status: int, reason: str | None) -> str:
+    if status == 422:
+        return "business_rejected" if reason else "validation_error"
+    if status >= 500:
+        return "server_error"
+    if status >= 400:
+        return "client_error"
+    if status >= 300:
+        return "redirect"
+    return "success"
+
+
 class ObservedAPI(FastAPI):
     # Wrap FastAPI itself so early body-limit responses and unhandled errors are visible.
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -38,11 +50,14 @@ class ObservedAPI(FastAPI):
                 route = getattr(scope.get("route"), "path", "unmatched")
                 if scope["path"] == BULK_PATH:
                     route = BULK_PATH
+                reason = scope.get("state", {}).get("payment_reason")
                 logger.info(json.dumps({
                     "event": "request_completed",
                     "method": scope["method"],
                     "route": route,
                     "status": status,
+                    "outcome": response_outcome(status, reason),
+                    "reason": reason,
                     "duration_ms": round((monotonic() - started) * 1000, 3),
                 }))
 
