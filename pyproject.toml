@@ -7,7 +7,7 @@ name = "firm-payments"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
-    "fastapi>=0.115,<1",
+    "fastapi>=0.168,<1",
     "pydantic>=2.10,<3",
     "psycopg[binary,pool]>=3.2,<4",
     "uvicorn>=0.34,<1",

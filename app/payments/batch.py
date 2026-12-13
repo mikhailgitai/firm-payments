@@ -12,7 +12,7 @@ AmountInCents = Annotated[int, BeforeValidator(parse_cents, json_schema_input_ty
 class Payment(BaseModel, extra="forbid"):
     amount_cents: AmountInCents = Field(validation_alias="amount")
     payee_firm_uuid: UUID
-    description: str = Field(pattern=r"^[^\x00]*$")
+    description: str = Field(max_length=256, pattern=r"^[^\x00]*$")
 
 
 class PaymentBatch(BaseModel, extra="forbid"):

@@ -19,6 +19,7 @@ logger = logging.getLogger("uvicorn.error")
     response_class=Response,
     responses={
         400: {"description": "Duplicate JSON key or unreadable request body"},
+        413: {"description": "Request body exceeds 4 MiB"},
         422: {"description": "Invalid request or rejected payment batch"},
         503: {"description": "Service busy or database timeout"},
         500: {"description": "Unexpected failure or unknown commit outcome"},

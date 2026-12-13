@@ -85,7 +85,11 @@ checks that all balances and payments match their original state.
 ## Assumptions and failure handling
 
 - One batch holds 1 to 1,000 payments. Repeated recipients and identical entries
-  are valid. A firm cannot pay itself. Each description is required.
+  are valid. A firm cannot pay itself. Descriptions are required and can contain
+  up to 256 Unicode code points.
+- The API returns `413` for bodies over 4 MiB, including streamed requests.
+  This leaves room for 1,000 full-length descriptions even when a JSON encoder
+  escapes each character as a UTF-16 surrogate pair.
 - Each key must appear only once within a JSON object. If a payment specifies
   two amounts, the API rejects the whole batch with `400`.
 - Unknown fields on the batch or any payment reject the whole request with

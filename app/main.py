@@ -9,6 +9,8 @@ from starlette.concurrency import run_in_threadpool
 from .database import create_pool
 from .payments.router import router
 
+MAX_BODY_BYTES = 4 * 1024 * 1024
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -19,7 +21,7 @@ async def lifespan(app: FastAPI):
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="Firm payments", lifespan=lifespan)
+    app = FastAPI(title="Firm payments", lifespan=lifespan, max_body_size=MAX_BODY_BYTES)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request: Request, error: RequestValidationError) -> JSONResponse:

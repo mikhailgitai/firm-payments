@@ -36,6 +36,7 @@ def test_openapi(client):
     assert schema["info"]["title"] == "Firm payments"
     properties = schema["components"]["schemas"]["Payment"]["properties"]
     assert properties["amount"]["type"] == "string"
+    assert properties["description"]["maxLength"] == 256
     for model in ("Payment", "PaymentBatch"):
         assert schema["components"]["schemas"][model]["additionalProperties"] is False
 
@@ -63,6 +64,7 @@ def test_original_request(client, db, example):
         ({"payee_firm_uuid": str(uuid4())}, "firm_not_found"),
         ({"amount": "1.555"}, None),
         ({"amount": 1.5}, None),
+        ({"description": "x" * 257}, None),
         ({"payee_firm_uuid": "3f1c9a2e-7b4d-4c1e-9a55-2d8e6f0b7c41"}, None),
         (None, None),
     ],
@@ -143,6 +145,35 @@ def test_invalid_values_do_not_break_error_response(client, db, example, field, 
     assert error["loc"] == ["body", "payments", 0, field]
     assert set(error) == {"type", "loc", "msg"}
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
+
+
+def test_full_batch_at_body_limit(client, db, example):
+    description = "🌐" * 256
+    entry = {**example["payments"][0], "amount": "0.01", "description": description}
+    example["payments"] = [entry] * 1000
+    body = json.dumps(example, ensure_ascii=True).encode().ljust(4 * 1024 * 1024)
+    response = client.post(
+        "/v1/payments/bulk", content=body, headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == 201
+    assert db.execute(
+        "SELECT count(*) FROM payments WHERE description = %s", (description,)
+    ).fetchone() == (1000,)
+    assert db.execute("SELECT balance_cents FROM firms ORDER BY id").fetchall() == [
+        (4_999_000,), (50_000,), (201_000,),
+    ]
+
+
+@pytest.mark.parametrize("streamed", [False, True])
+def test_oversized_request_rejected_before_payment(client, db, example, streamed):
+    body = json.dumps(example).encode().ljust(4 * 1024 * 1024)
+    content = iter((body, b" ")) if streamed else body + b" "
+    response = client.post(
+        "/v1/payments/bulk", content=content, headers={"Content-Type": "application/json"}
+    )
+    assert ("content-length" in response.request.headers) is not streamed
+    assert response.status_code == 413
+    assert_seed_unchanged(db)
 
 
 def test_pool_timeout_and_recovery(client, db, example):
