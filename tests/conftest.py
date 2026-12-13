@@ -4,10 +4,24 @@ from pathlib import Path
 import psycopg
 import pytest
 
+from app.database import create_pool
+
 
 @pytest.fixture(scope="session")
 def database_url():
     return os.environ["TEST_DATABASE_URL"]
+
+
+@pytest.fixture
+def pool(database_url):
+    with create_pool(database_url) as connections:
+        connections.wait(timeout=5)
+        yield connections
+
+
+@pytest.fixture
+def firms(db):
+    return [row[0] for row in db.execute("SELECT uuid FROM firms ORDER BY id")]
 
 
 @pytest.fixture
