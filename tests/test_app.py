@@ -1,7 +1,9 @@
 import json
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from uuid import uuid4
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -69,3 +71,42 @@ def test_rejected_request(client, db, example, change, code):
         (5_000_000,), (50_000,), (200_000,),
     ]
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
+
+
+def test_pool_timeout_and_recovery(client, db, example):
+    pool = client.app.state.pool
+    with ExitStack() as held:
+        for _ in range(pool.max_size):
+            held.enter_context(pool.connection())
+        response = client.post("/v1/payments/bulk", json=example)
+        assert response.status_code == 503
+        assert response.json()["detail"]["code"] == "database_busy"
+    assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
+    assert client.post("/v1/payments/bulk", json=example).status_code == 201
+
+
+def test_lock_timeout_and_recovery(client, db, example):
+    with db.transaction():
+        db.execute("SELECT id FROM firms WHERE id=2 FOR UPDATE")
+        response = client.post("/v1/payments/bulk", json=example)
+        assert response.status_code == 503
+        assert response.json()["detail"]["code"] == "database_busy"
+    assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
+    assert client.post("/v1/payments/bulk", json=example).status_code == 201
+
+
+def test_lost_commit_acknowledgement_does_not_repeat_batch(client, db, example, monkeypatch):
+    transaction = psycopg.Connection.transaction
+
+    @contextmanager
+    def lose_acknowledgement(connection):
+        with transaction(connection) as current:
+            yield current
+        raise psycopg.OperationalError("Simulated disconnect after commit")
+
+    monkeypatch.setattr(psycopg.Connection, "transaction", lose_acknowledgement)
+    response = client.post("/v1/payments/bulk", json=example)
+    assert response.status_code == 500
+    assert response.json()["detail"]["code"] == "commit_outcome_unknown"
+    assert db.execute("SELECT count(*) FROM payments").fetchone() == (3,)
+    assert db.execute("SELECT balance_cents FROM firms WHERE id=1").fetchone() == (3_674_875,)

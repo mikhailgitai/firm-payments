@@ -1,3 +1,5 @@
+import os
+
 from psycopg import Connection, IsolationLevel
 from psycopg_pool import ConnectionPool
 
@@ -14,5 +16,6 @@ def create_pool(database_url: str) -> ConnectionPool:
         max_size=10,
         timeout=2,
         max_waiting=20,
+        kwargs={"options": os.getenv("PGOPTIONS", "-c lock_timeout=2000 -c statement_timeout=5000")},
         configure=configure_connection,
     )

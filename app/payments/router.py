@@ -1,20 +1,39 @@
+import logging
+
+import psycopg
 from fastapi import APIRouter, HTTPException, Request, Response
+from psycopg.errors import DeadlockDetected, LockNotAvailable, QueryCanceled
+from psycopg_pool import PoolTimeout, TooManyRequests
 
 from .batch import PaymentBatch
-from .service import PaymentRejected, process_batch
+from .service import CommitOutcomeUnknown, PaymentRejected, process_batch
 
 router = APIRouter()
+logger = logging.getLogger("uvicorn.error")
 
 
 @router.post(
     "/v1/payments/bulk",
     status_code=201,
     response_class=Response,
-    responses={422: {"description": "Invalid request or rejected payment batch"}},
+    responses={
+        422: {"description": "Invalid request or rejected payment batch"},
+        503: {"description": "Service busy or database timeout"},
+        500: {"description": "Unexpected failure or unknown commit outcome"},
+    },
 )
 def create_payments(batch: PaymentBatch, request: Request) -> Response:
     try:
         process_batch(request.app.state.pool, batch)
     except PaymentRejected as error:
         raise HTTPException(422, detail={"code": error.code, "message": str(error)}) from error
+    except (PoolTimeout, TooManyRequests, LockNotAvailable, QueryCanceled, DeadlockDetected) as error:
+        logger.warning("event=database_busy reason=%s", type(error).__name__)
+        raise HTTPException(503, detail={"code": "database_busy"}) from error
+    except CommitOutcomeUnknown as error:
+        logger.error("event=commit_outcome_unknown payments=%d", len(batch.payments))
+        raise HTTPException(500, detail={"code": "commit_outcome_unknown"}) from error
+    except psycopg.Error as error:
+        logger.error("event=database_error sqlstate=%s", error.sqlstate)
+        raise HTTPException(500, detail={"code": "database_error"}) from error
     return Response(status_code=201)
