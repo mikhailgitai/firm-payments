@@ -71,21 +71,28 @@ def test_combined_credit_would_overflow(db, pool, firms):
     assert snapshot(db) == before
 
 
-def test_incomplete_update_rolls_back_whole_batch(db, pool, firms):
+@pytest.mark.parametrize(
+    "trigger, message",
+    [
+        ("BEFORE UPDATE ON firms FOR EACH ROW WHEN (OLD.id = 2)", "updated balances"),
+        ("BEFORE INSERT ON payments FOR EACH ROW WHEN (NEW.payee_firm_id = 3)", "recorded payments"),
+    ],
+    ids=["short-update", "short-insert"],
+)
+def test_incomplete_write_rolls_back_whole_batch(db, pool, firms, trigger, message):
     payer, first, second = firms
     batch = make_batch(payer, (first, "2", "one"), (second, "1", "two"))
     before = snapshot(db)
     # PostgreSQL skips one row without raising a SQL error.
-    db.execute("""
+    db.execute(f"""
         CREATE FUNCTION test_skip_row() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
             RETURN NULL;
         END $$;
-        CREATE TRIGGER skip_one BEFORE UPDATE ON firms FOR EACH ROW
-            WHEN (OLD.id = 2) EXECUTE FUNCTION test_skip_row()
+        CREATE TRIGGER skip_one {trigger} EXECUTE FUNCTION test_skip_row()
     """)
     try:
-        with pytest.raises(RuntimeError, match="Unexpected number of updated balances"):
+        with pytest.raises(RuntimeError, match=f"Unexpected number of {message}"):
             process_batch(pool, batch)
         assert snapshot(db) == before
     finally:
