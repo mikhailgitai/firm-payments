@@ -128,6 +128,12 @@ The Codex transcript contains the user messages and visible replies, including
 progress updates, through the latest archive snapshot. The ChatGPT files pair
 the submitted prompts with the responses as displayed in the chat.
 
+For this public copy, I removed local paths, browser profile names and private
+chat links from the transcripts. The public Git history uses a GitHub email
+alias, so the commit IDs differ. The reviewed snapshot `98cc19f` corresponds
+to [1a1b156](https://github.com/mikhailgitai/firm-payments/commit/1a1b156eb8c6ed99ae2731bac0da6f062b28ebed).
+The review attachment is unchanged.
+
 ## Time and self-assessment
 
 **Time spent.** Under 3 hours of recorded AI sessions. The
