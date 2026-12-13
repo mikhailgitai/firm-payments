@@ -60,6 +60,20 @@ def test_insufficient_for_whole_batch(db, pool, firms):
     assert snapshot(db) == before
 
 
+def test_last_available_cent_is_accepted_and_next_one_rejected(db, pool, firms):
+    payer, recipient, _ = firms
+    db.execute("UPDATE firms SET balance_cents = 2147483646 WHERE id = 2")
+    batch = make_batch(payer, (recipient, "0.01", "limit"))
+    process_batch(pool, batch)
+    at_limit = snapshot(db)
+    assert at_limit == ([4_999_999, 2_147_483_647, 200_000], [(1, 2, 1, "limit")])
+
+    with pytest.raises(PaymentRejected) as caught:
+        process_batch(pool, batch)
+    assert caught.value.code == "balance_overflow"
+    assert snapshot(db) == at_limit
+
+
 def test_combined_credit_would_overflow(db, pool, firms):
     db.execute("UPDATE firms SET balance_cents = 2147483640 WHERE id=2")
     payer, recipient, _ = firms
