@@ -7,6 +7,7 @@ The service either records every payment and updates every balance, or rolls bac
 
 From the repository root, start the demo with Docker Compose v2 or newer.
 PostgreSQL loads the schema and example firms when it creates the volume.
+Compose waits for the API to serve its OpenAPI schema before the command returns.
 
 ```sh
 docker compose up --build --wait
@@ -73,7 +74,9 @@ together. The concurrency test locks a recipient row using a separate database c
 It checks `pg_blocking_pids()` to see the first API waiting for that session and
 the second API waiting for the first. Only then does it release the row.
 Two $80 requests against $100 must produce one payment and a $20 balance.
-The second test sends concurrent payments from A to B and from B to A, then checks both balances.
+The opposite-transfer test runs twice, swapping which firm pays first.
+Starting with the higher ID catches a regression where each transfer locks its
+payer first instead of taking both locks in ID order.
 
 The rollback test reads the updated balances inside the transaction, then
 forces an insert failure with a test-only constraint. An independent connection
@@ -87,7 +90,9 @@ checks that all balances and payments match their original state.
   fractional digits. The parser converts digits directly to cents. The largest
   supported amount or balance is $21,474,836.47, the limit of the supplied
   integer columns. Firm UUIDs are stored as canonical lowercase text.
-- Invalid input returns `422`. Business rejections include a `detail.code` such as
+- Invalid input returns `422`. Validation errors give the field location, error
+  type and message. Echoing rejected input could break JSON serialization for
+  out-of-range numbers or invalid Unicode. Business rejections include a `detail.code` such as
   `insufficient_funds`, `firm_not_found` or `balance_overflow`.
 - Each process can use up to 10 database connections with 20 queued waiters.
   The demo allows 2 seconds to acquire a connection, 2 seconds per lock wait
@@ -110,22 +115,24 @@ the caller and verify permission to debit that firm before processing a request.
 
 I used ChatGPT to compare the implementation options and challenge the locking
 strategy. I asked Codex to implement the agreed plan in separate commits.
-Codex wrote the service and ran the tests. ChatGPT also reviewed the wording
-of this README. The transcripts show how the recommendations changed.
+Codex wrote the service and ran the tests. ChatGPT reviewed the wording of this
+README and, in a separate chat, reviewed the implementation at `98cc19f`.
+Codex reproduced the three findings and tested the fixes.
 
 - [Codex conversation](ai/codex.json)
 - [ChatGPT design and planning discussion](ai/chatgpt.json)
 - [ChatGPT README review](ai/chatgpt-review.json)
+- [Independent code review](ai/review-98cc19f/chatgpt.json) and [the exact attachment](ai/review-98cc19f/firm-payments-98cc19f.txt)
 
 The Codex transcript contains the user messages and visible replies, including
-progress updates, through the implementation snapshot. The ChatGPT files pair
+progress updates, through the latest archive snapshot. The ChatGPT files pair
 the submitted prompts with the responses as displayed in the chat.
 
 ## Time and self-assessment
 
 **Time spent.** Under 3 hours of recorded AI sessions. The
-[timing log](ai/implementation-time.json) separates elapsed implementation time
-from earlier discussion turns. It excludes time between sessions and any
-offline review.
+[timing log](ai/implementation-time.json) tracks planning, implementation,
+independent review and follow-up work. It excludes time between sessions
+and any offline review.
 
 **How proud are you of your work?** Pending my review.
