@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
-from .database import check_payment_schema, create_pool
+from .database import create_pool, payment_database_ready
 from .payments.router import router
 
 MAX_BODY_BYTES = 4 * 1024 * 1024
@@ -27,10 +27,10 @@ def create_app() -> FastAPI:
     @app.get("/ready", include_in_schema=False)
     def readiness(request: Request) -> Response:
         try:
-            check_payment_schema(request.app.state.pool)
+            ready = payment_database_ready(request.app.state.pool)
         except psycopg.Error:
-            return Response(status_code=503)
-        return Response(status_code=204)
+            ready = False
+        return Response(status_code=204 if ready else 503)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request: Request, error: RequestValidationError) -> JSONResponse:

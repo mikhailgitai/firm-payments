@@ -21,10 +21,12 @@ def create_pool(database_url: str) -> ConnectionPool:
     )
 
 
-def check_payment_schema(pool: ConnectionPool) -> None:
+def payment_database_ready(pool: ConnectionPool) -> bool:
     # Stay within the two-second HTTP probe and leave the pool's normal timeouts intact.
     with pool.connection(timeout=0.5) as connection:
         connection.execute("SET LOCAL statement_timeout = '1s'")
+        if connection.execute("SHOW transaction_read_only").fetchone() != ("off",):
+            return False
         connection.execute(
             """
             SELECT f.id, f.uuid, f.balance_cents,
@@ -33,3 +35,4 @@ def check_payment_schema(pool: ConnectionPool) -> None:
             LIMIT 0
             """
         )
+        return True

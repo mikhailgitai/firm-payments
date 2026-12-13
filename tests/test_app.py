@@ -235,6 +235,18 @@ def test_readiness_checks_schema_and_recovers(client, db, change, restore):
     assert_seed_unchanged(db)
 
 
+def test_readiness_rejects_read_only_database(monkeypatch, database_url, db):
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.setenv("PGOPTIONS", "-c default_transaction_read_only=on")
+    with TestClient(create_app()) as client:
+        with client.app.state.pool.connection() as connection:
+            assert connection.execute("SHOW transaction_read_only").fetchone() == ("on",)
+        response = client.get("/ready")
+        assert response.status_code == 503
+        assert response.content == b""
+    assert_seed_unchanged(db)
+
+
 def test_pool_timeout_and_recovery(client, db, example):
     pool = client.app.state.pool
     with ExitStack() as held:
