@@ -174,6 +174,11 @@ I asked Codex to review `897ae19` and fix two issues it found. Codex tested
 `/ready` and payment requests with restricted PostgreSQL roles, then checked
 the timeouts on pooled connections with different `PGOPTIONS` settings.
 
+Codex measured coverage at `eeed4e0`. Three extra cases covered the remaining
+lines and branches, but the tests still passed when Codex changed `>` to
+`>=` in the balance limit check on a temporary copy. A fourth case caught
+that change. I asked Codex to add all four cases and run coverage in CI.
+
 - [Codex conversations](ai/codex.json)
 - [ChatGPT design and planning discussion](ai/chatgpt.json)
 - [ChatGPT README review](ai/chatgpt-review.json)
@@ -192,7 +197,7 @@ The review attachment is unchanged.
 
 ## Time and self-assessment
 
-**Time spent.** About 2 hours and 5 minutes in recorded AI sessions through
+**Time spent.** About 2 hours and 16 minutes in recorded AI sessions through
 the latest snapshot. The [timing log](ai/implementation-time.json) counts
 ChatGPT consultations within Codex sessions once. It excludes time between
 sessions, offline work and the push and CI run for this snapshot.

@@ -1,6 +1,6 @@
 {
   "start_utc": "2026-12-13T21:37:25+00:00",
-  "recorded_utc": "2026-12-13T23:35:11+00:00",
+  "recorded_utc": "2026-12-13T23:48:11.604763+00:00",
   "implementation_elapsed_seconds": 1119,
   "earlier_codex_turns_including_consultations_seconds": 2142,
   "commits_before_snapshot": [
@@ -31,7 +31,13 @@
     "2026-12-14T00:18:11+01:00 docs: include Uvicorn text responses in the 503 OpenAPI contract",
     "2026-12-14T00:19:47+01:00 docs: archive follow-up AI reviews, fixes and session times",
     "2026-12-14T00:33:22+01:00 fix: check the PostgreSQL privileges needed for payments in readiness",
-    "2026-12-14T00:34:08+01:00 fix: preserve default timeouts when PGOPTIONS sets other values"
+    "2026-12-14T00:34:08+01:00 fix: preserve default timeouts when PGOPTIONS sets other values",
+    "2026-12-14T00:35:17+01:00 docs: record the latest AI review, fixes and session time",
+    "2026-12-14T00:44:13+01:00 test: roll back the batch when PostgreSQL skips a balance update",
+    "2026-12-14T00:44:43+01:00 test: roll back the batch when PostgreSQL skips a payment insert",
+    "2026-12-14T00:44:43+01:00 test: distinguish a rejected commit from a lost acknowledgement",
+    "2026-12-14T00:45:06+01:00 test: allow the last cent before a recipient balance overflows",
+    "2026-12-14T00:47:29+01:00 ci: report line and branch coverage from pytest and both API processes"
   ],
   "initial_snapshot_utc": "2026-12-13T21:55:44+00:00",
   "implementation_end_utc": "2026-12-13T21:56:04.356000+00:00",
@@ -45,7 +51,7 @@
     "end_utc": "2026-12-13T22:11:12.911000+00:00",
     "elapsed_seconds": 343
   },
-  "total_elapsed_seconds": 7489,
+  "total_elapsed_seconds": 8147,
   "ci_and_publication": {
     "start_utc": "2026-12-13T22:13:29.471000+00:00",
     "end_utc": "2026-12-13T22:22:16.225000+00:00",
@@ -92,12 +98,22 @@
       "end_utc": "2026-12-13T23:27:22.289000+00:00",
       "elapsed_seconds": 358
     },
-    "third_review_fixes_through_snapshot": {
+    "third_review_fixes_push_and_ci": {
       "start_utc": "2026-12-13T23:29:21.386000+00:00",
-      "end_utc": "2026-12-13T23:35:11+00:00",
-      "elapsed_seconds": 350
+      "end_utc": "2026-12-13T23:36:46.560000+00:00",
+      "elapsed_seconds": 445
+    },
+    "coverage_review_eeed4e0": {
+      "start_utc": "2026-12-13T23:37:56.632000+00:00",
+      "end_utc": "2026-12-13T23:42:25.020000+00:00",
+      "elapsed_seconds": 268
+    },
+    "coverage_tests_and_ci_through_snapshot": {
+      "start_utc": "2026-12-13T23:43:16.972000+00:00",
+      "end_utc": "2026-12-13T23:48:11.604763+00:00",
+      "elapsed_seconds": 295
     }
   },
-  "latest_archived_message_utc": "2026-12-13T23:35:07.110Z",
+  "latest_archived_message_utc": "2026-12-13T23:48:08.252Z",
   "scope": "Elapsed time in recorded sessions through recorded_utc. ChatGPT consultations during Codex turns count once. Excludes gaps between turns, offline work and the push and CI run for this snapshot."
 }
