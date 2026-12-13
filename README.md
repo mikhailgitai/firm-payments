@@ -1,13 +1,131 @@
 # Firm payments
 
-Run `docker compose up --build` and open [the API docs](http://localhost:8000/docs).
-Set `API_PORT` in `.env` to change the host port.
+One firm can pay several others in a single request to `POST /v1/payments/bulk`.
+The service either records every payment and updates every balance, or rolls back the batch.
 
-PostgreSQL loads the schema and example firms on first startup.
-Run `./test.sh` to build and test in a separate Compose project with its own database.
+## Run the example
 
-Send the example once against a fresh database.
+From the repository root, start the demo with Docker Compose v2 or newer.
+PostgreSQL loads the schema and example firms when it creates the volume.
+
+```sh
+docker compose up --build --wait
+```
+
+Open [Swagger UI](http://localhost:8000/docs) or use curl. To change the host port,
+set `API_PORT` in `.env` and adjust the URL. Each POST is a new payment instruction.
+Send this example once against a fresh database.
 
 ```sh
 curl -i -H 'Content-Type: application/json' --data-binary @examples/request.json http://localhost:8000/v1/payments/bulk
+docker compose exec db psql -U postgres -d payments -c 'SELECT name, balance_cents FROM firms ORDER BY id' -c 'SELECT * FROM payments ORDER BY id'
 ```
+
+Expect an empty `201 Created` response and three payment rows. Nair receives two
+payments. The service credits its balance once for the combined 1,205,050 cents.
+
+| Firm | Before (cents) | After (cents) |
+| --- | ---: | ---: |
+| Pinecrest CPA Group | 5,000,000 | 3,674,875 |
+| Lopez Bookkeeping | 50,000 | 170,075 |
+| Nair Tax Services | 200,000 | 1,405,050 |
+
+Use `docker compose down` to stop the demo. To start over with fresh sample data,
+use `docker compose down --volumes` only if you want to delete the demo database.
+
+## Run the tests
+
+```sh
+./test.sh
+./test.sh tests/test_concurrency.py -v
+```
+
+Each run builds a separate Compose project with a disposable PostgreSQL database.
+The script waits for both API processes to start and removes the test environment
+on exit. It leaves the demo running with its balances intact.
+
+## Why the transaction works
+
+FastAPI validates the request before the synchronous handler takes a connection.
+The handler calculates one net balance change per firm, keeping every
+original entry for the payment history. For a batch of N payments covering M
+firms, aggregation takes O(N) time and O(M) extra space.
+
+The service uses one PostgreSQL transaction at `READ COMMITTED` with three data queries.
+
+1. Lock every participant with `ORDER BY id FOR UPDATE`. Check that every firm
+   exists, that the payer can fund the entire batch and that every resulting
+   balance fits in an integer. A concurrent request that debits the same firm
+   waits for the lock, then checks the updated balance.
+2. Update M balances from the aggregated changes in one statement.
+3. Insert N payments with their individual amounts and descriptions. Return
+   `201` only once PostgreSQL has confirmed the commit.
+
+Locking the payer first would let two opposite transfers each hold the row
+the other needs. All instances lock rows in the same order by immutable ID.
+Payments to a popular recipient still contend on its row. With one database
+and no external calls, a synchronous handler keeps the transaction easy to follow.
+
+## What the tests establish
+
+Two concurrent requests can finish sequentially even if a test starts them
+together. The concurrency test locks a recipient row using a separate database connection.
+It checks `pg_blocking_pids()` to see the first API waiting for that session and
+the second API waiting for the first. Only then does it release the row.
+Two $80 requests against $100 must produce one payment and a $20 balance.
+The second test sends concurrent payments from A to B and from B to A, then checks both balances.
+
+The rollback test reads the updated balances inside the transaction, then
+forces an insert failure with a test-only constraint. An independent connection
+checks that all balances and payments match their original state.
+
+## Assumptions and failure handling
+
+- One batch holds 1 to 1,000 payments. Repeated recipients and identical entries
+  are valid. A firm cannot pay itself. Each description is required.
+- Amounts are positive USD strings of up to 32 characters with at most two
+  fractional digits. The parser converts digits directly to cents. The largest
+  supported amount or balance is $21,474,836.47, the limit of the supplied
+  integer columns. Firm UUIDs are stored as canonical lowercase text.
+- Invalid input returns `422`. Business rejections include a `detail.code` such as
+  `insufficient_funds`, `firm_not_found` or `balance_overflow`.
+- Each process can use up to 10 database connections with 20 queued waiters.
+  The demo allows 2 seconds to acquire a connection, 2 seconds per lock wait
+  and 5 seconds per SQL statement. These are starting values. Pool exhaustion
+  or a database timeout during processing returns `503`.
+
+## Remaining work
+
+If the database connection drops during commit, the service may not know
+whether the payment went through. It reports `500` with `commit_outcome_unknown`
+when it detects this case and never resubmits the transaction. The test simulates
+a missing acknowledgement after a real commit. A caller repeating the request
+can pay twice. Before supporting retries, I'd add a caller-supplied idempotency
+key and store the result with the payments in the same transaction.
+
+The demo trusts the supplied payer UUID. A deployed service would authenticate
+the caller and verify permission to debit that firm before processing a request.
+
+## How AI was used
+
+I used ChatGPT to compare the implementation options and challenge the locking
+strategy. I asked Codex to implement the agreed plan in separate commits.
+Codex wrote the service and ran the tests. ChatGPT also reviewed the wording
+of this README. The transcripts show how the recommendations changed.
+
+- [Codex conversation](ai/codex.json)
+- [ChatGPT design and planning discussion](ai/chatgpt.json)
+- [ChatGPT README review](ai/chatgpt-review.json)
+
+The Codex transcript contains the user messages and visible replies, including
+progress updates, through the implementation snapshot. The ChatGPT files pair
+the submitted prompts with the responses as displayed in the chat.
+
+## Time and self-assessment
+
+**Time spent.** Under 3 hours of recorded AI sessions. The
+[timing log](ai/implementation-time.json) separates elapsed implementation time
+from earlier discussion turns. It excludes time between sessions and any
+offline review.
+
+**How proud are you of your work?** Pending my review.
