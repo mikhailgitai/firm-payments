@@ -84,6 +84,11 @@ The opposite-transfer test runs twice, swapping which firm pays first.
 Starting with the higher ID catches a regression where each transfer locks its
 payer first instead of taking both locks in ID order.
 
+Another test puts firm 2 before firm 1 on disk and forces a sequential scan.
+While the payment is waiting for firm 2, a separate connection checks that
+firm 1 is already locked. This catches a missing `ORDER BY id` even when
+the sample data would normally be read in ID order.
+
 The rollback test reads the updated balances inside the transaction, then
 forces an insert failure with a test-only constraint. An independent connection
 checks that all balances and payments match their original state.
