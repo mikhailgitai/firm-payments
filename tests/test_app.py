@@ -22,6 +22,13 @@ def example():
     return json.loads(Path("examples/request.json").read_text())
 
 
+def assert_seed_unchanged(db):
+    assert db.execute("SELECT balance_cents FROM firms ORDER BY id").fetchall() == [
+        (5_000_000,), (50_000,), (200_000,),
+    ]
+    assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
+
+
 def test_openapi(client):
     response = client.get("/openapi.json")
     assert response.status_code == 200
@@ -29,6 +36,8 @@ def test_openapi(client):
     assert schema["info"]["title"] == "Firm payments"
     properties = schema["components"]["schemas"]["Payment"]["properties"]
     assert properties["amount"]["type"] == "string"
+    for model in ("Payment", "PaymentBatch"):
+        assert schema["components"]["schemas"][model]["additionalProperties"] is False
 
 
 def test_original_request(client, db, example):
@@ -67,10 +76,28 @@ def test_rejected_request(client, db, example, change, code):
     assert response.status_code == 422
     if code:
         assert response.json()["detail"]["code"] == code
-    assert db.execute("SELECT balance_cents FROM firms ORDER BY id").fetchall() == [
-        (5_000_000,), (50_000,), (200_000,),
-    ]
-    assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
+    assert_seed_unchanged(db)
+
+
+@pytest.mark.parametrize(
+    "path, value",
+    [
+        (["dry_run"], True),
+        (["payments", 0, "currency"], "EUR"),
+        (["payments", 0, "amount_cents"], 1),
+    ],
+)
+def test_unknown_fields_reject_entire_batch(client, db, example, path, value):
+    target = example
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    response = client.post("/v1/payments/bulk", json=example)
+    assert response.status_code == 422
+    error = response.json()["detail"][0]
+    assert error["type"] == "extra_forbidden"
+    assert error["loc"] == ["body", *path]
+    assert_seed_unchanged(db)
 
 
 @pytest.mark.parametrize(

@@ -9,13 +9,13 @@ DollarString = Annotated[str, Field(pattern=AMOUNT_PATTERN, max_length=MAX_AMOUN
 AmountInCents = Annotated[int, BeforeValidator(parse_cents, json_schema_input_type=DollarString)]
 
 
-class Payment(BaseModel):
+class Payment(BaseModel, extra="forbid"):
     amount_cents: AmountInCents = Field(validation_alias="amount")
     payee_firm_uuid: UUID
     description: str = Field(pattern=r"^[^\x00]*$")
 
 
-class PaymentBatch(BaseModel):
+class PaymentBatch(BaseModel, extra="forbid"):
     payer_firm_uuid: UUID
     payments: list[Payment] = Field(min_length=1, max_length=1000)
 
