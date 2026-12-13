@@ -1,0 +1,9 @@
+*
+!app/
+!app/**
+!tests/
+!tests/**
+!pyproject.toml
+!requirements.lock
+!examples/
+!examples/**
