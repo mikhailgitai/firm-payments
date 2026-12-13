@@ -337,6 +337,28 @@ def test_lock_timeout_and_recovery(client, db, example):
     assert client.post("/v1/payments/bulk", json=example).status_code == 201
 
 
+def test_confirmed_commit_rejection_is_database_error(client, db, example):
+    # Fail at COMMIT with a known SQLSTATE while the connection is still healthy.
+    db.execute("""
+        CREATE FUNCTION test_reject_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            RAISE EXCEPTION 'simulated serialization failure' USING ERRCODE = '40001';
+        END $$;
+        CREATE CONSTRAINT TRIGGER reject_at_commit AFTER INSERT ON payments
+            DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION test_reject_commit()
+    """)
+    try:
+        response = client.post("/v1/payments/bulk", json=example)
+        assert response.status_code == 500
+        assert response.json() == {"detail": {"code": "database_error"}}
+        assert_seed_unchanged(db)
+    finally:
+        db.execute("DROP FUNCTION test_reject_commit() CASCADE")
+
+    assert client.post("/v1/payments/bulk", json=example).status_code == 201
+    assert db.execute("SELECT count(*) FROM payments").fetchone() == (3,)
+
+
 def test_lost_commit_acknowledgement_does_not_repeat_batch(client, db, example, monkeypatch):
     transaction = psycopg.Connection.transaction
 
