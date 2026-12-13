@@ -7,10 +7,11 @@ The service either records every payment and updates every balance, or rolls bac
 
 From the repository root, start the demo with Docker Compose v2 or newer.
 PostgreSQL loads the schema and example firms when it creates the volume.
-Compose waits for `GET /ready`. The probe checks that the current transaction
-allows writes and that PostgreSQL can resolve the required columns in both
-tables. It uses `SHOW transaction_read_only` and `LIMIT 0` without changing
-any data. It returns `204` on success and `503` if a check fails.
+Compose waits for `GET /ready`. The probe checks that the transaction allows
+writes and that the database role can read firm IDs, UUIDs and balances,
+update balances and insert all four payment fields. It checks column privileges
+without changing data or requiring read access to payment history.
+It returns `204` on success and `503` if a check fails.
 
 ```sh
 docker compose up --build --wait

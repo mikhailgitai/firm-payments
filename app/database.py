@@ -25,14 +25,17 @@ def payment_database_ready(pool: ConnectionPool) -> bool:
     # Stay within the two-second HTTP probe and leave the pool's normal timeouts intact.
     with pool.connection(timeout=0.5) as connection:
         connection.execute("SET LOCAL statement_timeout = '1s'")
-        if connection.execute("SHOW transaction_read_only").fetchone() != ("off",):
-            return False
-        connection.execute(
+        row = connection.execute(
             """
-            SELECT f.id, f.uuid, f.balance_cents,
-                   p.payer_firm_id, p.payee_firm_id, p.amount_cents, p.description
-            FROM firms AS f CROSS JOIN payments AS p
-            LIMIT 0
+            SELECT current_setting('transaction_read_only') = 'off'
+               AND has_column_privilege('firms', 'id', 'SELECT')
+               AND has_column_privilege('firms', 'uuid', 'SELECT')
+               AND has_column_privilege('firms', 'balance_cents', 'SELECT')
+               AND has_column_privilege('firms', 'balance_cents', 'UPDATE')
+               AND has_column_privilege('payments', 'payer_firm_id', 'INSERT')
+               AND has_column_privilege('payments', 'payee_firm_id', 'INSERT')
+               AND has_column_privilege('payments', 'amount_cents', 'INSERT')
+               AND has_column_privilege('payments', 'description', 'INSERT')
             """
-        )
-        return True
+        ).fetchone()
+        return row == (True,)

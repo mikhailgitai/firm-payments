@@ -6,6 +6,7 @@ from uuid import uuid4
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import sql
 
 from app.main import create_app
 
@@ -233,6 +234,8 @@ def test_oversized_request_rejected_before_payment(client, db, example, streamed
          "ALTER TABLE hidden_payments RENAME TO payments"),
         ("ALTER TABLE firms RENAME balance_cents TO hidden_balance",
          "ALTER TABLE firms RENAME hidden_balance TO balance_cents"),
+        ("ALTER TABLE payments RENAME description TO hidden_description",
+         "ALTER TABLE payments RENAME hidden_description TO description"),
     ],
 )
 def test_readiness_checks_schema_and_recovers(client, db, change, restore):
@@ -259,6 +262,54 @@ def test_readiness_rejects_read_only_database(monkeypatch, database_url, db):
         assert response.status_code == 503
         assert response.content == b""
     assert_seed_unchanged(db)
+
+
+@pytest.fixture
+def role_client(db, database_url, monkeypatch):
+    name = "test_payments_" + uuid4().hex
+    role = sql.Identifier(name)
+    db.execute(sql.SQL("CREATE ROLE {} NOLOGIN").format(role))
+    try:
+        monkeypatch.setenv("DATABASE_URL", database_url)
+        monkeypatch.setenv("PGOPTIONS", f"-c role={name}")
+        with TestClient(create_app()) as client:
+            with client.app.state.pool.connection() as connection:
+                assert connection.execute("SELECT current_user").fetchone() == (name,)
+            yield client, role
+    finally:
+        db.execute(sql.SQL("REVOKE ALL ON firms, payments FROM {}").format(role))
+        db.execute(sql.SQL("DROP ROLE {}").format(role))
+
+
+def test_readiness_rejects_reader_and_incomplete_grants(db, role_client):
+    client, role = role_client
+    db.execute(sql.SQL("GRANT SELECT ON firms, payments TO {}").format(role))
+    assert client.get("/ready").status_code == 503
+    db.execute(sql.SQL("GRANT UPDATE (balance_cents) ON firms TO {}").format(role))
+    db.execute(sql.SQL(
+        "GRANT INSERT (payer_firm_id, payee_firm_id, amount_cents) ON payments TO {}"
+    ).format(role))
+    assert client.get("/ready").status_code == 503
+    db.execute(sql.SQL("GRANT INSERT (description) ON payments TO {}").format(role))
+    assert client.get("/ready").status_code == 204
+    assert_seed_unchanged(db)
+
+
+def test_payment_writer_needs_no_history_access(db, role_client, example):
+    client, role = role_client
+    db.execute(sql.SQL("GRANT SELECT (id, uuid, balance_cents) ON firms TO {}").format(role))
+    db.execute(sql.SQL(
+        "GRANT INSERT (payer_firm_id, payee_firm_id, amount_cents, description) ON payments TO {}"
+    ).format(role))
+    assert client.get("/ready").status_code == 503
+    db.execute(sql.SQL("GRANT UPDATE (balance_cents) ON firms TO {}").format(role))
+    assert client.get("/ready").status_code == 204
+    assert_seed_unchanged(db)
+    assert client.post("/v1/payments/bulk", json=example).status_code == 201
+    assert db.execute("SELECT balance_cents FROM firms ORDER BY id").fetchall() == [
+        (3_674_875,), (170_075,), (1_405_050,),
+    ]
+    assert db.execute("SELECT count(*) FROM payments").fetchone() == (3,)
 
 
 def test_pool_timeout_and_recovery(client, db, example):
