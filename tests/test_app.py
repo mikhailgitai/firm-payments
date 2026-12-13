@@ -212,15 +212,40 @@ def test_oversized_request_rejected_before_payment(client, db, example, streamed
     assert_seed_unchanged(db)
 
 
+@pytest.mark.parametrize(
+    "change, restore",
+    [
+        ("ALTER TABLE payments RENAME TO hidden_payments",
+         "ALTER TABLE hidden_payments RENAME TO payments"),
+        ("ALTER TABLE firms RENAME balance_cents TO hidden_balance",
+         "ALTER TABLE firms RENAME hidden_balance TO balance_cents"),
+    ],
+)
+def test_readiness_checks_schema_and_recovers(client, db, change, restore):
+    assert client.get("/ready").status_code == 204
+    db.execute(change)
+    try:
+        assert client.get("/openapi.json").status_code == 200
+        response = client.get("/ready")
+        assert response.status_code == 503
+        assert response.content == b""
+    finally:
+        db.execute(restore)
+    assert client.get("/ready").status_code == 204
+    assert_seed_unchanged(db)
+
+
 def test_pool_timeout_and_recovery(client, db, example):
     pool = client.app.state.pool
     with ExitStack() as held:
         for _ in range(pool.max_size):
             held.enter_context(pool.connection())
+        assert client.get("/ready").status_code == 503
         response = client.post("/v1/payments/bulk", json=example)
         assert response.status_code == 503
         assert response.json()["detail"]["code"] == "database_busy"
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
+    assert client.get("/ready").status_code == 204
     assert client.post("/v1/payments/bulk", json=example).status_code == 201
 
 

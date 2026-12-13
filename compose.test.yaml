@@ -6,7 +6,7 @@ x-api: &api
     db:
       condition: service_healthy
   healthcheck:
-    test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/openapi.json', timeout=2)"]
+    test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ready', timeout=2)"]
     interval: 1s
     timeout: 3s
     retries: 30

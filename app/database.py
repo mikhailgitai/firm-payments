@@ -19,3 +19,17 @@ def create_pool(database_url: str) -> ConnectionPool:
         kwargs={"options": os.getenv("PGOPTIONS", "-c lock_timeout=2000 -c statement_timeout=5000")},
         configure=configure_connection,
     )
+
+
+def check_payment_schema(pool: ConnectionPool) -> None:
+    # Stay within the two-second HTTP probe and leave the pool's normal timeouts intact.
+    with pool.connection(timeout=0.5) as connection:
+        connection.execute("SET LOCAL statement_timeout = '1s'")
+        connection.execute(
+            """
+            SELECT f.id, f.uuid, f.balance_cents,
+                   p.payer_firm_id, p.payee_firm_id, p.amount_cents, p.description
+            FROM firms AS f CROSS JOIN payments AS p
+            LIMIT 0
+            """
+        )
