@@ -106,6 +106,8 @@ checks that all balances and payments match their original state.
   two amounts, the API rejects the whole batch with `400`.
 - Unknown fields on the batch or any payment reject the whole request with
   `422`. This includes options the API doesn't support, such as `dry_run` or `currency`.
+- The endpoint accepts no query parameters. For example, a valid batch sent to
+  `/v1/payments/bulk?dry_run=true` returns `400` without debiting the payer.
 - Amounts are positive USD strings of up to 32 characters with at most two
   fractional digits. The parser converts digits directly to cents. The largest
   supported amount or balance is $21,474,836.47, the limit of the supplied

@@ -19,7 +19,10 @@ logger = logging.getLogger("uvicorn.error")
     status_code=201,
     response_class=Response,
     responses={
-        400: {"model": BodyError, "description": "Duplicate JSON key or unreadable request body"},
+        400: {
+            "model": BodyError,
+            "description": "Unsupported query parameters, duplicate JSON key or unreadable body",
+        },
         413: {
             "model": BodyError,
             "description": "Request body exceeds 4 MiB",
@@ -31,6 +34,8 @@ logger = logging.getLogger("uvicorn.error")
     },
 )
 def create_payments(batch: PaymentBatch, request: Request) -> Response:
+    if request.query_params:
+        raise HTTPException(400, detail="This endpoint accepts no query parameters")
     try:
         process_batch(request.app.state.pool, batch)
     except PaymentRejected as error:

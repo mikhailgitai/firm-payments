@@ -98,6 +98,17 @@ def test_rejected_request(client, db, example, change, code):
     assert_seed_unchanged(db)
 
 
+@pytest.mark.parametrize("query", ["dry_run=true", "currency=EUR", "flag", "x=1&x=2"])
+def test_query_parameters_rejected_before_debit(client, db, example, query):
+    pool = client.app.state.pool
+    before = pool.get_stats().get("requests_num", 0)
+    response = client.post(f"/v1/payments/bulk?{query}", json=example)
+    assert response.status_code == 400
+    assert response.json() == {"detail": "This endpoint accepts no query parameters"}
+    assert pool.get_stats().get("requests_num", 0) == before
+    assert_seed_unchanged(db)
+
+
 @pytest.mark.parametrize(
     "path, value",
     [
