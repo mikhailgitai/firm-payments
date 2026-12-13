@@ -121,8 +121,11 @@ checks that all balances and payments match their original state.
   and a `code` such as `insufficient_funds`, `firm_not_found` or `balance_overflow`.
 - Each process can use up to 10 database connections with 20 queued waiters.
   The demo allows 2 seconds to acquire a connection, 2 seconds per lock wait
-  and 5 seconds per SQL statement. These are starting values. Pool exhaustion
-  or a database timeout during processing returns `503`.
+  and 5 seconds per SQL statement. These are starting values.
+- Check `Content-Type` before parsing a `503` response. The application returns
+  JSON with `detail.code` set to `database_busy` for pool exhaustion or a
+  database timeout. Uvicorn can return `Service Unavailable` as `text/plain`
+  when it reaches its concurrency limit.
 
 ## Remaining work
 

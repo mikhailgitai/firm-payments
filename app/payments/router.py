@@ -30,7 +30,13 @@ logger = logging.getLogger("uvicorn.error")
         },
         422: {"model": InvalidBatch, "description": "Validation errors or a rejected payment batch"},
         500: {"model": ServiceError, "description": "Database failure or unknown commit outcome"},
-        503: {"model": ServiceError, "description": "Service busy or database timeout"},
+        503: {
+            "model": ServiceError,
+            "description": "Database busy, database timeout or Uvicorn concurrency limit reached",
+            "content": {
+                "text/plain": {"schema": {"type": "string"}, "example": "Service Unavailable"}
+            },
+        },
     },
 )
 def create_payments(batch: PaymentBatch, request: Request) -> Response:

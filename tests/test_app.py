@@ -51,6 +51,9 @@ def test_openapi_error_responses(client):
         body = responses[status]["content"]["application/json"]["schema"]
         assert body["$ref"] == f"#/components/schemas/{model}"
     assert "text/plain" in responses["413"]["content"]
+    busy = responses["503"]["content"]
+    assert busy["text/plain"]["schema"]["type"] == "string"
+    assert busy["text/plain"]["example"] == "Service Unavailable"
     models = schema["components"]["schemas"]
     variants = models["InvalidBatch"]["properties"]["detail"]["anyOf"]
     assert {"$ref": "#/components/schemas/Rejection"} in variants
@@ -266,6 +269,7 @@ def test_pool_timeout_and_recovery(client, db, example):
         assert client.get("/ready").status_code == 503
         response = client.post("/v1/payments/bulk", json=example)
         assert response.status_code == 503
+        assert response.headers["content-type"].startswith("application/json")
         assert response.json()["detail"]["code"] == "database_busy"
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
     assert client.get("/ready").status_code == 204
