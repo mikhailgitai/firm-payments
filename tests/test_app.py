@@ -73,6 +73,23 @@ def test_rejected_request(client, db, example, change, code):
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
 
 
+@pytest.mark.parametrize(
+    "field, raw_value",
+    [("amount", "1e400"), ("description", r'"\ud800"')],
+)
+def test_invalid_values_do_not_break_error_response(client, db, example, field, raw_value):
+    example["payments"][0][field] = "PLACEHOLDER"
+    body = json.dumps(example).replace('"PLACEHOLDER"', raw_value)
+    response = client.post(
+        "/v1/payments/bulk", content=body, headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == 422
+    error = response.json()["detail"][0]
+    assert error["loc"] == ["body", "payments", 0, field]
+    assert set(error) == {"type", "loc", "msg"}
+    assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
+
+
 def test_pool_timeout_and_recovery(client, db, example):
     pool = client.app.state.pool
     with ExitStack() as held:
