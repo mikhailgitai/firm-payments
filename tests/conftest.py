@@ -1,15 +1,43 @@
+import json
+import logging
 import os
 from pathlib import Path
 
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
 
 from app.database import create_pool
+from app.main import create_app
 
 
 @pytest.fixture(scope="session")
 def database_url():
     return os.environ["TEST_DATABASE_URL"]
+
+
+@pytest.fixture
+def client(monkeypatch, database_url):
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    with TestClient(create_app()) as test_client:
+        yield test_client
+
+
+@pytest.fixture
+def example():
+    return json.loads(Path("examples/request.json").read_text())
+
+
+@pytest.fixture
+def events(caplog):
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+
+    def find(name="request_completed"):
+        messages = (r.getMessage() for r in caplog.records if r.name == "uvicorn.error")
+        records = (json.loads(m) for m in messages if m.startswith("{"))
+        return [record for record in records if record["event"] == name]
+
+    return find
 
 
 @pytest.fixture

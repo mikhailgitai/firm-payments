@@ -10,12 +10,13 @@ from .batch import PaymentBatch
 from .responses import BodyError, InvalidBatch, ServiceError
 from .service import CommitOutcomeUnknown, PaymentRejected, process_batch
 
+BULK_PATH = "/v1/payments/bulk"
 router = APIRouter(route_class=UniqueKeysRoute)
 logger = logging.getLogger("uvicorn.error")
 
 
 @router.post(
-    "/v1/payments/bulk",
+    BULK_PATH,
     status_code=201,
     response_class=Response,
     responses={

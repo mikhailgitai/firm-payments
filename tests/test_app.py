@@ -1,6 +1,5 @@
 import json
 from contextlib import ExitStack, contextmanager
-from pathlib import Path
 from uuid import uuid4
 
 import psycopg
@@ -9,18 +8,6 @@ from fastapi.testclient import TestClient
 from psycopg import sql
 
 from app.main import create_app
-
-
-@pytest.fixture
-def client(monkeypatch, database_url):
-    monkeypatch.setenv("DATABASE_URL", database_url)
-    with TestClient(create_app()) as test_client:
-        yield test_client
-
-
-@pytest.fixture
-def example():
-    return json.loads(Path("examples/request.json").read_text())
 
 
 def assert_seed_unchanged(db):
@@ -216,7 +203,7 @@ def test_full_batch_at_body_limit(client, db, example):
 
 
 @pytest.mark.parametrize("streamed", [False, True])
-def test_oversized_request_rejected_before_payment(client, db, example, streamed):
+def test_oversized_request_rejected_before_payment(client, db, example, streamed, events):
     body = json.dumps(example).encode().ljust(4 * 1024 * 1024)
     content = iter((body, b" ")) if streamed else body + b" "
     response = client.post(
@@ -224,6 +211,8 @@ def test_oversized_request_rejected_before_payment(client, db, example, streamed
     )
     assert ("content-length" in response.request.headers) is not streamed
     assert response.status_code == 413
+    event, = events()
+    assert (event["status"], event["route"]) == (413, "/v1/payments/bulk")
     assert_seed_unchanged(db)
 
 
@@ -327,12 +316,14 @@ def test_pool_timeout_and_recovery(client, db, example):
     assert client.post("/v1/payments/bulk", json=example).status_code == 201
 
 
-def test_lock_timeout_and_recovery(client, db, example):
+def test_lock_timeout_and_recovery(client, db, example, events):
     with db.transaction():
         db.execute("SELECT id FROM firms WHERE id=2 FOR UPDATE")
         response = client.post("/v1/payments/bulk", json=example)
         assert response.status_code == 503
         assert response.json()["detail"]["code"] == "database_busy"
+        event, = events()
+        assert event["status"] == 503 and event["duration_ms"] >= 1900
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
     assert client.post("/v1/payments/bulk", json=example).status_code == 201
 
