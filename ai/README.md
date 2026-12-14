@@ -76,3 +76,19 @@ the fourth request in a test and added the required amounts to Swagger UI.
 I also asked Codex to fix how the demo passes `PGOPTIONS` to the API.
 It checked the connection settings in PostgreSQL with the defaults, an
 override in `.env` and an exported shell variable.
+
+## DRY review and self-assessment
+
+I asked Codex to check `df5b464` for repeated logic. In a temporary copy,
+it increased one invoice by a cent. The Swagger label stayed the same
+and all 114 tests passed.
+
+I asked Codex to fix all four findings. Swagger now calculates the totals
+from the example requests. A new test checks that the rejected batch exceeds
+the starting balance by exactly one cent. The test failed when Codex repeated
+the one-cent increase. Codex also consolidated database error handling and
+reused the same queries across tests. The API now uses its validation limits
+in error messages and in OpenAPI.
+
+I chose “Very proud” for the README. ChatGPT reviewed the wording of the
+time entry and this log.

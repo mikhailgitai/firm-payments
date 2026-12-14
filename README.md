@@ -277,8 +277,8 @@ chat links.
 ## Time and self-assessment
 
 **Time spent.** 3h to 6h. The [session log](ai/implementation-time.json)
-records 3 hours and 5 minutes through the latest snapshot. It counts ChatGPT
-consultations during Codex sessions once and excludes gaps between sessions,
-offline work and the push and CI run for this snapshot.
+shows 3 hours and 22 minutes. It counts ChatGPT consultations during Codex
+sessions once and excludes gaps between sessions, offline work and the push
+and CI run for this snapshot.
 
-**How proud are you of your work?** Pending my review.
+**How proud are you of your work?** Very proud.
