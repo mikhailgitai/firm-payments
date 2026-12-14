@@ -10,5 +10,6 @@ CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port
 FROM api AS test
 RUN --mount=type=cache,target=/root/.cache/pip pip install -c requirements.lock ".[test]"
 COPY tests tests
+COPY README.md ./
 COPY examples/seed.sql examples/
 CMD ["python", "-m", "pytest"]

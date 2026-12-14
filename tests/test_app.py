@@ -1,5 +1,6 @@
 import json
 from contextlib import ExitStack, contextmanager
+from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
@@ -39,8 +40,6 @@ def test_swagger_examples_are_runnable(client, db, example):
     assert "./verify.sh" in operation["description"]
     examples = operation["requestBody"]["content"]["application/json"]["examples"]
     assert next(iter(examples)) == "valid"
-    assert "$13,251.25" in examples["valid"]["summary"]
-    assert "$50,000.01" in examples["insufficient_funds"]["summary"]
     assert examples["valid"]["value"] == example
     rejected = examples["insufficient_funds"]["value"]
     assert rejected == json.loads(Path("examples/insufficient-funds.json").read_text())
@@ -50,6 +49,30 @@ def test_swagger_examples_are_runnable(client, db, example):
     assert response.json()["detail"]["code"] == "insufficient_funds"
     assert_seed_unchanged(db)
     assert client.post(path, json=examples["valid"]["value"]).status_code == 201
+
+
+def test_demo_amounts_match_seed_swagger_and_readme(client, db):
+    operation = client.get("/openapi.json").json()["paths"]["/v1/payments/bulk"]["post"]
+    examples = operation["requestBody"]["content"]["application/json"]["examples"]
+    payer = examples["valid"]["value"]["payer_firm_uuid"]
+    cents, = db.execute("SELECT balance_cents FROM firms WHERE uuid = %s", (payer,)).fetchone()
+    opening = Decimal(cents) / 100
+
+    totals = {}
+    for name, example in examples.items():
+        body = example["value"]
+        assert body["payer_firm_uuid"] == payer
+        totals[name] = sum(Decimal(item["amount"]) for item in body["payments"])
+        assert f"${totals[name]:,.2f}" in example["summary"]
+
+    assert totals["insufficient_funds"] == opening + Decimal("0.01")
+    count, remaining = divmod(opening, totals["valid"])
+    assert count == 3
+    readme = Path("README.md").read_text(encoding="utf-8")
+    assert f"${totals['insufficient_funds']:,.2f}" in readme
+    for amount in (opening, totals["valid"], remaining):
+        assert f"${amount:,.2f}" in operation["description"]
+        assert f"${amount:,.2f}" in readme
 
 
 def test_repeating_example_exhausts_demo_balance(client, db, example):

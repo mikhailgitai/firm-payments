@@ -3,6 +3,7 @@
 !app/**
 !tests/
 !tests/**
+!README.md
 !pyproject.toml
 !requirements.lock
 !examples/
