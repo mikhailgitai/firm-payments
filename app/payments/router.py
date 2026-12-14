@@ -20,11 +20,11 @@ router = APIRouter(route_class=UniqueKeysRoute)
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 BatchBody = Annotated[PaymentBatch, Body(openapi_examples={
     "valid": {
-        "summary": "Pay three invoices (201)",
+        "summary": "Successful payment batch (requires $13,251.25)",
         "value": json.loads((EXAMPLES / "request.json").read_text(encoding="utf-8")),
     },
     "insufficient_funds": {
-        "summary": "Exceed the starting balance by one cent (422)",
+        "summary": "Insufficient funds (requires $50,000.01)",
         "value": json.loads((EXAMPLES / "insufficient-funds.json").read_text(encoding="utf-8")),
     },
 })]
@@ -32,7 +32,20 @@ BatchBody = Annotated[PaymentBatch, Body(openapi_examples={
 
 @router.post(
     BULK_PATH,
+    tags=["Payments"],
+    summary="Process a bulk payment",
+    description=(
+        "The service records all payments and updates all balances in one transaction. "
+        "It returns `201` after commit. If the payer cannot cover the full batch, "
+        "it returns `422` with `insufficient_funds` and makes no changes.\n\n"
+        "In the demo, Pinecrest starts with `$50,000.00`. Each click on **Execute** sends "
+        "a new payment request. After three successful `$13,251.25` batches, only "
+        "`$10,246.25` remains, so a fourth identical request returns `422`.\n\n"
+        "Run `./verify.sh` from the repository root to test both examples on a fresh "
+        "database without changing this demo."
+    ),
     status_code=201,
+    response_description="All payments committed. The response body is empty.",
     response_class=Response,
     responses={
         400: {

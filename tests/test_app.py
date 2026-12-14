@@ -33,9 +33,14 @@ def test_openapi(client):
 def test_swagger_examples_are_runnable(client, db, example):
     schema = client.get("/openapi.json").json()
     path = "/v1/payments/bulk"
-    body = schema["paths"][path]["post"]["requestBody"]
-    examples = body["content"]["application/json"]["examples"]
+    operation = schema["paths"][path]["post"]
+    assert operation["tags"] == ["Payments"]
+    assert operation["summary"] == "Process a bulk payment"
+    assert "./verify.sh" in operation["description"]
+    examples = operation["requestBody"]["content"]["application/json"]["examples"]
     assert next(iter(examples)) == "valid"
+    assert "$13,251.25" in examples["valid"]["summary"]
+    assert "$50,000.01" in examples["insufficient_funds"]["summary"]
     assert examples["valid"]["value"] == example
     rejected = examples["insufficient_funds"]["value"]
     assert rejected == json.loads(Path("examples/insufficient-funds.json").read_text())
@@ -45,6 +50,19 @@ def test_swagger_examples_are_runnable(client, db, example):
     assert response.json()["detail"]["code"] == "insufficient_funds"
     assert_seed_unchanged(db)
     assert client.post(path, json=examples["valid"]["value"]).status_code == 201
+
+
+def test_repeating_example_exhausts_demo_balance(client, db, example):
+    path = "/v1/payments/bulk"
+    for _ in range(3):
+        assert client.post(path, json=example).status_code == 201
+    response = client.post(path, json=example)
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "insufficient_funds"
+    assert db.execute("SELECT balance_cents FROM firms ORDER BY id").fetchall() == [
+        (1_024_625,), (410_225,), (3_815_150,),
+    ]
+    assert db.execute("SELECT count(*) FROM payments").fetchone() == (9,)
 
 
 def test_openapi_error_responses(client):
