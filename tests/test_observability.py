@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from uuid import UUID
 
+import pytest
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
@@ -31,6 +32,17 @@ def test_completion_events_exclude_request_data(client, db, example, events):
         "query-secret", "path-secret", example["payer_firm_uuid"], *example["payments"][0].values(),
     ):
         assert value not in json.dumps(records + events("batch_committed"))
+
+
+@pytest.mark.parametrize("path", ["/openapi.json", "/docs", "/redoc", "/docs/oauth2-redirect"])
+def test_documentation_routes_exclude_query_and_unknown_paths(path, events):
+    client = TestClient(create_app())
+    assert client.get(path + "?private=query-secret").status_code == 200
+    assert client.get(path + "/path-secret").status_code == 404
+    success, missing = events()
+    assert (success["route"], success["outcome"]) == (path, "success")
+    assert (missing["route"], missing["outcome"]) == ("unmatched", "client_error")
+    assert "secret" not in json.dumps(events())
 
 
 def test_concurrent_requests_correlate_responses_and_worker_logs(

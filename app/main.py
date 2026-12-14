@@ -50,9 +50,11 @@ class ObservedAPI(FastAPI):
             await send(message)
             if message["type"] == "http.response.body" and not message.get("more_body", False):
                 # Content-Length can trigger a 413 before route matching.
-                route = getattr(scope.get("route"), "path", "unmatched")
+                route = getattr(scope.get("route"), "path", None)
                 if scope["path"] == BULK_PATH:
                     route = BULK_PATH
+                elif route is None:
+                    route = self.state.docs_routes.get(scope.get("endpoint"), "unmatched")
                 reason = scope.get("state", {}).get("payment_reason")
                 log_event(
                     logging.INFO, "request_completed",
@@ -79,6 +81,9 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     app = ObservedAPI(title="Firm payments", lifespan=lifespan, max_body_size=MAX_BODY_BYTES)
+    # FastAPI's built-in pages set scope["endpoint"] but omit scope["route"].
+    # Capture their registered paths before adding the application routes.
+    app.state.docs_routes = {route.endpoint: route.path for route in app.routes}
 
     @app.get("/ready", include_in_schema=False)
     def readiness(request: Request) -> Response:
