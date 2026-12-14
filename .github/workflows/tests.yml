@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Verify the demo over HTTP with compose.yaml
+        run: ./verify.sh
       - name: Run tests and measure line and branch coverage
         run: |
           ./test.sh --coverage

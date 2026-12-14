@@ -89,8 +89,9 @@ on exit. It leaves the demo running with its balances intact.
 
 With `--coverage`, the script combines line and branch coverage of `app/`
 from pytest and both API processes. Open `coverage/html/index.html` to see
-which lines ran. GitHub Actions runs this command on pull requests and
-pushes to `main`. The job summary shows the totals and a breakdown by module.
+which lines ran. On pull requests and pushes to `main`, GitHub Actions runs
+`./verify.sh` against the demo before running `./test.sh --coverage` with
+the test configuration. The job summary shows the totals and a breakdown by module.
 The `coverage` artifact includes the HTML report and `coverage.json`.
 
 ## Why the transaction works
