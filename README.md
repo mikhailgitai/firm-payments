@@ -3,6 +3,17 @@
 One firm can pay several others in a single request to `POST /v1/payments/bulk`.
 The service either records every payment and updates every balance, or rolls back the batch.
 
+## Technology stack
+
+The API runs on Python 3.13. FastAPI uses the same models to validate
+requests and generate the OpenAPI schema. Each batch runs in one
+PostgreSQL 16 transaction. With psycopg 3, the service uses explicit SQL
+to lock firms in the same order across all API instances.
+
+Docker Compose starts the API and PostgreSQL for both the demo and the
+pytest suite. The concurrency tests use two API instances sharing one
+database to check that competing transfers cannot overdraw a payer.
+
 ## Verify the demo
 
 From the repository root, run this with Docker Compose v2 or newer and curl.
@@ -12,8 +23,23 @@ From the repository root, run this with Docker Compose v2 or newer and curl.
 ```
 
 The script starts `compose.yaml` on a free local port, sends both examples over
-HTTP and checks the resulting payments and balances in PostgreSQL. Expect
-`8/8 checks passed` and exit code 0. A failed check exits with a nonzero code.
+HTTP and checks the resulting payments and balances in PostgreSQL.
+A successful run exits with code 0 and prints the following output.
+
+```text
+Starting an isolated demo...
+✓ Service is ready
+✓ Initial balances match the seed and there are no payments
+✓ Insufficient funds returns 422
+✓ Rejected batch leaves balances and payments unchanged
+✓ Valid batch returns an empty 201
+✓ All three payments match the request
+✓ Payer and recipient balances are correct
+✓ Total balance is preserved
+8/8 checks passed
+```
+
+A failed check exits with a nonzero code.
 Each run removes its own containers and volume. You can repeat it while the
 manual demo is running.
 
@@ -89,10 +115,14 @@ on exit. It leaves the demo running with its balances intact.
 
 With `--coverage`, the script combines line and branch coverage of `app/`
 from pytest and both API processes. Open `coverage/html/index.html` to see
-which lines ran. On pull requests and pushes to `main`, GitHub Actions runs
-`./verify.sh` against the demo before running `./test.sh --coverage` with
-the test configuration. The job summary shows the totals and a breakdown by module.
-The `coverage` artifact includes the HTML report and `coverage.json`.
+which lines ran.
+
+On pull requests and pushes to `main`, the
+[Tests workflow on GitHub Actions](https://github.com/mikhailgitai/firm-payments/actions/workflows/tests.yml)
+runs `./verify.sh` before `./test.sh --coverage`. Open a successful run to
+see line and branch coverage by module in the job summary. To download
+the HTML report and `coverage.json`, sign in to GitHub and select
+**coverage** under **Artifacts** on the run summary page.
 
 ## Why the transaction works
 
