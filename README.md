@@ -18,8 +18,22 @@ docker compose up --build --wait
 ```
 
 Open [Swagger UI](http://localhost:8000/docs) or use curl. To change the host port,
-set `API_PORT` in `.env` and adjust the URL. Send this example once against a
-fresh database.
+set `API_PORT` in `.env` and adjust the URL. Start with a fresh demo database.
+
+### Reject a batch that exceeds the balance by one cent
+
+Pinecrest has $50,000.00. It can cover either invoice on its own, but the
+two together cost $50,000.01.
+
+```sh
+curl -i -H 'Content-Type: application/json' --data-binary @examples/insufficient-funds.json http://localhost:8000/v1/payments/bulk
+docker compose exec db psql -U postgres -d payments -c 'SELECT name, balance_cents FROM firms ORDER BY id' -c 'SELECT count(*) FROM payments'
+```
+
+Expect `422` with `detail.code` set to `insufficient_funds`. There should be
+zero payments. All three balances should still match the **Before** column below.
+
+### Submit the original batch once
 
 **Don't retry automatically after a timeout.** The server can finish the
 payment after the client stops waiting. Each POST is a new instruction,
