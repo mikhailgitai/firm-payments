@@ -215,6 +215,13 @@ requests at `3470647`. Codex added request timing, rejection reasons and
 request IDs, then matched 226 HTTP responses to events from two API
 processes in a disposable test environment.
 
+In the final review of `4839bc7`, Codex used PostgreSQL triggers to skip
+one balance update or payment insert. Both batches rolled back, but the
+API returned plain text where clients expected JSON. I asked Codex to fix
+the response and the log labels for the built-in documentation pages.
+Codex verified the JSON errors and rollbacks over HTTP, then matched
+the route labels to requests on both API instances.
+
 - [Codex conversations](ai/codex.json)
 - [ChatGPT design and planning discussion](ai/chatgpt.json)
 - [ChatGPT README review](ai/chatgpt-review.json)
@@ -233,7 +240,7 @@ The review attachment is unchanged.
 
 ## Time and self-assessment
 
-**Time spent.** About 2 hours and 28 minutes in recorded AI sessions through
+**Time spent.** About 2 hours and 43 minutes in recorded AI sessions through
 the latest snapshot. The [timing log](ai/implementation-time.json) counts
 ChatGPT consultations within Codex sessions once. It excludes time between
 sessions, offline work and the push and CI run for this snapshot.
