@@ -30,6 +30,14 @@ BatchBody = Annotated[PaymentBatch, Body(openapi_examples={
 })]
 
 
+def _database_failure(
+    request: Request, status: int, code: str, *, level: int = logging.ERROR, **fields: object
+) -> HTTPException:
+    request.state.payment_reason = code
+    log_event(level, code, **fields)
+    return HTTPException(status, detail={"code": code})
+
+
 @router.post(
     BULK_PATH,
     tags=["Payments"],
@@ -83,21 +91,20 @@ def create_payments(batch: BatchBody, request: Request) -> Response:
         request.state.payment_reason = error.code
         raise HTTPException(422, detail={"code": error.code, "message": str(error)}) from error
     except (PoolTimeout, TooManyRequests, LockNotAvailable, QueryCanceled, DeadlockDetected) as error:
-        request.state.payment_reason = "database_busy"
-        log_event(logging.WARNING, "database_busy", reason=type(error).__name__)
-        raise HTTPException(503, detail={"code": "database_busy"}) from error
+        raise _database_failure(
+            request, 503, "database_busy", level=logging.WARNING, reason=type(error).__name__
+        ) from error
     except CommitOutcomeUnknown as error:
-        request.state.payment_reason = "commit_outcome_unknown"
-        log_event(logging.ERROR, "commit_outcome_unknown", payments=len(batch.payments))
-        raise HTTPException(500, detail={"code": "commit_outcome_unknown"}) from error
+        raise _database_failure(
+            request, 500, "commit_outcome_unknown", payments=len(batch.payments)
+        ) from error
     except (psycopg.Error, UnexpectedRowCount) as error:
-        request.state.payment_reason = "database_error"
         if isinstance(error, UnexpectedRowCount):
-            log_event(
-                logging.ERROR, "database_error", reason="unexpected_row_count",
-                operation=error.operation, expected_rows=error.expected, actual_rows=error.actual,
-            )
+            fields = {
+                "reason": "unexpected_row_count", "operation": error.operation,
+                "expected_rows": error.expected, "actual_rows": error.actual,
+            }
         else:
-            log_event(logging.ERROR, "database_error", sqlstate=error.sqlstate)
-        raise HTTPException(500, detail={"code": "database_error"}) from error
+            fields = {"sqlstate": error.sqlstate}
+        raise _database_failure(request, 500, "database_error", **fields) from error
     return Response(status_code=201)

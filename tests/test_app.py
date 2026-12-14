@@ -442,5 +442,6 @@ def test_lost_commit_acknowledgement_does_not_repeat_batch(client, db, example, 
     assert event["reason"] == "commit_outcome_unknown"
     unknown, = events("commit_outcome_unknown")
     assert unknown["request_id"] == event["request_id"] == response.headers["X-Request-ID"]
+    assert unknown["payments"] == len(example["payments"])
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (3,)
     assert db.execute("SELECT balance_cents FROM firms WHERE id=1").fetchone() == (3_674_875,)
