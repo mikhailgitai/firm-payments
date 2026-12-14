@@ -205,6 +205,11 @@ lines and branches, but the tests still passed when Codex changed `>` to
 `>=` in the balance limit check on a temporary copy. A fourth case caught
 that change. I asked Codex to add all four cases and run coverage in CI.
 
+I asked Codex to check what the logs showed for successful and failed
+requests at `3470647`. Codex added request timing, rejection reasons and
+request IDs, then matched 226 HTTP responses to events from two API
+processes in a disposable test environment.
+
 - [Codex conversations](ai/codex.json)
 - [ChatGPT design and planning discussion](ai/chatgpt.json)
 - [ChatGPT README review](ai/chatgpt-review.json)
@@ -223,7 +228,7 @@ The review attachment is unchanged.
 
 ## Time and self-assessment
 
-**Time spent.** About 2 hours and 16 minutes in recorded AI sessions through
+**Time spent.** About 2 hours and 28 minutes in recorded AI sessions through
 the latest snapshot. The [timing log](ai/implementation-time.json) counts
 ChatGPT consultations within Codex sessions once. It excludes time between
 sessions, offline work and the push and CI run for this snapshot.
