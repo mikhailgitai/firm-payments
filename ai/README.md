@@ -14,7 +14,8 @@ progress updates, through the latest archive snapshot. The ChatGPT files pair
 the submitted prompts with the responses as displayed in the chat.
 
 For this public copy, I removed local paths, browser profile names and private
-chat links from the transcripts. The public Git history uses a GitHub email
+chat links from the transcripts. The two Swagger screenshots are referenced
+by filename only. The public Git history uses a GitHub email
 alias, so the commit IDs differ. The reviewed snapshot `98cc19f` corresponds
 to [1a1b156](https://github.com/mikhailgitai/firm-payments/commit/1a1b156eb8c6ed99ae2731bac0da6f062b28ebed).
 The review attachment is unchanged.
@@ -65,3 +66,13 @@ Codex added two examples to Swagger UI and set up CI to run `./verify.sh`.
 It ran the check twice alongside an existing demo and confirmed that the
 original balances and payments stayed the same. In separate copies, the
 check caught a one-cent error in the seed and a `422` with the wrong reason.
+
+After the README update at `e3e3261`, I tried the demo in Swagger UI.
+Codex traced the generated request to an older API container. After a rebuild,
+the original example returned `422`. The database had kept three
+successful batches, leaving the payer with $10,246.25. Codex reproduced
+the fourth request in a test and added the required amounts to Swagger UI.
+
+I also asked Codex to fix how the demo passes `PGOPTIONS` to the API.
+It checked the connection settings in PostgreSQL with the defaults, an
+override in `.env` and an exported shell variable.

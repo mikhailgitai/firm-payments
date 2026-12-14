@@ -1,6 +1,6 @@
 {
   "start_utc": "2026-12-13T21:37:25+00:00",
-  "recorded_utc": "2026-12-14T00:31:17.574710+00:00",
+  "recorded_utc": "2026-12-14T00:53:04.728332+00:00",
   "implementation_elapsed_seconds": 1119,
   "earlier_codex_turns_including_consultations_seconds": 2142,
   "commits_before_snapshot": [
@@ -50,7 +50,12 @@
     "2026-12-14T01:27:02+01:00 docs: demonstrate a batch that exceeds the payer balance by one cent",
     "2026-12-14T01:28:19+01:00 feat: load both runnable Swagger examples from the demo requests",
     "2026-12-14T01:30:34+01:00 test: verify both demo batches over HTTP against isolated PostgreSQL",
-    "2026-12-14T01:31:01+01:00 ci: verify the demo configuration before running the coverage suite"
+    "2026-12-14T01:31:01+01:00 ci: verify the demo configuration before running the coverage suite",
+    "2026-12-14T01:31:24+01:00 docs: record the AI demo review, implementation and timing",
+    "2026-12-14T01:37:03+01:00 docs: explain the stack, show demo output and link to CI reports",
+    "2026-12-14T01:49:05+01:00 docs: explain batch funding and repeated requests in Swagger",
+    "2026-12-14T01:50:09+01:00 fix: pass PGOPTIONS to the demo API from the shell or .env",
+    "2026-12-14T01:51:22+01:00 docs: clarify the demo lifecycle and move the AI review history into ai"
   ],
   "initial_snapshot_utc": "2026-12-13T21:55:44+00:00",
   "implementation_end_utc": "2026-12-13T21:56:04.356000+00:00",
@@ -64,7 +69,7 @@
     "end_utc": "2026-12-13T22:11:12.911000+00:00",
     "elapsed_seconds": 343
   },
-  "total_elapsed_seconds": 10321,
+  "total_elapsed_seconds": 11113,
   "ci_and_publication": {
     "start_utc": "2026-12-13T22:13:29.471000+00:00",
     "end_utc": "2026-12-13T22:22:16.225000+00:00",
@@ -151,12 +156,42 @@
       "end_utc": "2026-12-14T00:23:47.878000+00:00",
       "elapsed_seconds": 120
     },
-    "demo_verification_through_snapshot": {
+    "demo_verification_push_and_ci": {
       "start_utc": "2026-12-14T00:25:52.092000+00:00",
-      "end_utc": "2026-12-14T00:31:17.574710+00:00",
-      "elapsed_seconds": 325
+      "end_utc": "2026-12-14T00:32:58.479000+00:00",
+      "elapsed_seconds": 426
+    },
+    "readme_review_ada0e74": {
+      "start_utc": "2026-12-14T00:33:57.657000+00:00",
+      "end_utc": "2026-12-14T00:34:39.538000+00:00",
+      "elapsed_seconds": 42
+    },
+    "readme_changes_push_and_ci": {
+      "start_utc": "2026-12-14T00:36:01.286000+00:00",
+      "end_utc": "2026-12-14T00:38:37.323000+00:00",
+      "elapsed_seconds": 156
+    },
+    "local_swagger_diagnosis": {
+      "start_utc": "2026-12-14T00:39:44.357000+00:00",
+      "end_utc": "2026-12-14T00:40:35.746000+00:00",
+      "elapsed_seconds": 51
+    },
+    "repeated_batch_diagnosis": {
+      "start_utc": "2026-12-14T00:43:11.584000+00:00",
+      "end_utc": "2026-12-14T00:43:48.137000+00:00",
+      "elapsed_seconds": 37
+    },
+    "submission_review_e3e3261": {
+      "start_utc": "2026-12-14T00:45:10.986000+00:00",
+      "end_utc": "2026-12-14T00:46:28.972000+00:00",
+      "elapsed_seconds": 78
+    },
+    "submission_changes_through_snapshot": {
+      "start_utc": "2026-12-14T00:47:37.421000+00:00",
+      "end_utc": "2026-12-14T00:53:04.728332+00:00",
+      "elapsed_seconds": 327
     }
   },
-  "latest_archived_message_utc": "2026-12-14T00:31:12.936Z",
+  "latest_archived_message_utc": "2026-12-14T00:52:49.959Z",
   "scope": "Elapsed time in recorded sessions through recorded_utc. ChatGPT consultations during Codex turns count once. Excludes gaps between turns, offline work and the push and CI run for this snapshot."
 }
