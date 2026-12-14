@@ -3,6 +3,8 @@ import json
 from fastapi import HTTPException, Request, Response
 from fastapi.routing import APIRoute
 
+MAX_BODY_MIB = 4
+
 
 def unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
     fields = dict(pairs)

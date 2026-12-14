@@ -14,9 +14,10 @@ from starlette.types import Message, Receive, Scope, Send
 
 from .database import create_pool, payment_database_ready
 from .events import log_event, request_id
+from .json_request import MAX_BODY_MIB
 from .payments.router import BULK_PATH, router
 
-MAX_BODY_BYTES = 4 * 1024 * 1024
+MAX_BODY_BYTES = MAX_BODY_MIB * 1024 * 1024
 
 
 def response_outcome(status: int, reason: str | None) -> str:

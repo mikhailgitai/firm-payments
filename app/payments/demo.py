@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from .batch import PaymentBatch
+from .money import format_amount
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 STARTING_CENTS = 5_000_000  # Checked against the payer in examples/seed.sql.
@@ -15,7 +16,7 @@ def _load_example(filename: str) -> tuple[dict, int]:
 
 
 def _usd(cents: int) -> str:
-    return f"${cents // 100:,}.{cents % 100:02d}"
+    return format_amount(cents, currency=True)
 
 
 _valid, _cost = _load_example("request.json")

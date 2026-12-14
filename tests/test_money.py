@@ -1,6 +1,6 @@
 import pytest
 
-from app.payments.money import MAX_CENTS, parse_cents
+from app.payments import money
 
 
 @pytest.mark.parametrize(
@@ -11,11 +11,11 @@ from app.payments.money import MAX_CENTS, parse_cents
         ("100.05", 10_005),
         ("0.01", 1),
         ("0001.20", 120),
-        ("21474836.47", MAX_CENTS),
+        ("21474836.47", money.MAX_CENTS),
     ],
 )
 def test_exact_cents(amount, expected):
-    assert parse_cents(amount) == expected
+    assert money.parse_cents(amount) == expected
 
 
 @pytest.mark.parametrize(
@@ -27,4 +27,14 @@ def test_exact_cents(amount, expected):
 )
 def test_rejects_invalid_amounts(amount):
     with pytest.raises(ValueError):
-        parse_cents(amount)
+        money.parse_cents(amount)
+
+
+def test_error_messages_follow_amount_limits(monkeypatch):
+    monkeypatch.setattr(money, "MAX_AMOUNT_LENGTH", 8)
+    monkeypatch.setattr(money, "MAX_CENTS", 120_003)
+    assert money.parse_cents("1200.03") == 120_003
+    with pytest.raises(ValueError, match=r"between 0\.01 and 1200\.03$"):
+        money.parse_cents("1200.04")
+    with pytest.raises(ValueError, match="up to 8 characters"):
+        money.parse_cents("000000001")

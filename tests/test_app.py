@@ -35,6 +35,7 @@ def test_openapi(client):
     assert schema["info"]["title"] == "Firm payments"
     properties = schema["components"]["schemas"]["Payment"]["properties"]
     assert properties["amount"]["type"] == "string"
+    assert properties["amount"]["maxLength"] == 32
     assert properties["description"]["maxLength"] == 256
     for model in ("Payment", "PaymentBatch"):
         assert schema["components"]["schemas"][model]["additionalProperties"] is False
@@ -106,6 +107,7 @@ def test_openapi_error_responses(client):
     ]:
         body = responses[status]["content"]["application/json"]["schema"]
         assert body["$ref"] == f"#/components/schemas/{model}"
+    assert "4 MiB" in responses["413"]["description"]
     assert "text/plain" in responses["413"]["content"]
     fallback = responses["500"]["content"]["text/plain"]
     assert fallback["schema"]["type"] == "string"

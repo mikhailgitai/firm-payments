@@ -7,7 +7,7 @@ from psycopg.errors import DeadlockDetected, LockNotAvailable, QueryCanceled
 from psycopg_pool import PoolTimeout, TooManyRequests
 
 from ..events import log_event
-from ..json_request import UniqueKeysRoute
+from ..json_request import MAX_BODY_MIB, UniqueKeysRoute
 from .batch import PaymentBatch
 from .demo import DEMO_DESCRIPTION, SWAGGER_EXAMPLES
 from .repository import UnexpectedRowCount
@@ -47,7 +47,7 @@ def _database_failure(
         },
         413: {
             "model": BodyError,
-            "description": "Request body exceeds 4 MiB",
+            "description": f"Request body exceeds {MAX_BODY_MIB} MiB",
             "content": {"text/plain": {"schema": {"type": "string"}}},
         },
         422: {"model": InvalidBatch, "description": "Validation errors or a rejected payment batch"},
