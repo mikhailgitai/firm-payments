@@ -85,32 +85,17 @@ def test_combined_credit_would_overflow(db, pool, firms):
     assert snapshot(db) == before
 
 
-@pytest.mark.parametrize(
-    "trigger, message",
-    [
-        ("BEFORE UPDATE ON firms FOR EACH ROW WHEN (OLD.id = 2)", "updated balances"),
-        ("BEFORE INSERT ON payments FOR EACH ROW WHEN (NEW.payee_firm_id = 3)", "recorded payments"),
-    ],
-    ids=["short-update", "short-insert"],
-)
-def test_incomplete_write_rolls_back_whole_batch(db, pool, firms, trigger, message):
+def test_incomplete_write_rolls_back_whole_batch(db, pool, firms, skipped_row):
     payer, first, second = firms
     batch = make_batch(payer, (first, "2", "one"), (second, "1", "two"))
     before = snapshot(db)
-    # PostgreSQL skips one row without raising a SQL error.
-    db.execute(f"""
-        CREATE FUNCTION test_skip_row() RETURNS trigger LANGUAGE plpgsql AS $$
-        BEGIN
-            RETURN NULL;
-        END $$;
-        CREATE TRIGGER skip_one {trigger} EXECUTE FUNCTION test_skip_row()
-    """)
-    try:
-        with pytest.raises(RuntimeError, match=f"Unexpected number of {message}"):
+    with skipped_row as operation:
+        with pytest.raises(repository.UnexpectedRowCount) as error:
             process_batch(pool, batch)
+        expected = 3 if operation == "update_balances" else 2
+        assert error.value.operation == operation
+        assert (error.value.expected, error.value.actual) == (expected, expected - 1)
         assert snapshot(db) == before
-    finally:
-        db.execute("DROP FUNCTION test_skip_row() CASCADE")
 
     process_batch(pool, batch)
     assert snapshot(db) == (

@@ -95,16 +95,20 @@ def test_duration_includes_final_stream_chunk(monkeypatch, events):
     assert event["duration_ms"] == 125
 
 
-def test_unhandled_error_still_logs_one_response(events):
-    app = create_app()
-
-    @app.get("/broken")
-    def broken():
+def test_unhandled_error_still_logs_one_response(database_url, example, events, monkeypatch):
+    def broken(pool, batch):
         raise RuntimeError("internal detail")
 
-    response = TestClient(app, raise_server_exceptions=False).get("/broken")
+    monkeypatch.setattr(router, "process_batch", broken)
+    monkeypatch.setenv("DATABASE_URL", database_url)
+    with TestClient(create_app(), raise_server_exceptions=False) as http:
+        response = http.post("/v1/payments/bulk", json=example)
     assert response.status_code == 500
+    assert response.headers["content-type"].startswith("text/plain")
+    assert response.text == "Internal Server Error"
+    assert not events("database_error")
     event, = events()
     assert event["status"] == 500
+    assert event["reason"] is None
     assert event["request_id"] == response.headers["X-Request-ID"]
     assert "internal detail" not in json.dumps(event)

@@ -8,6 +8,14 @@ from psycopg.rows import class_row
 from .batch import PaymentBatch
 
 
+class UnexpectedRowCount(RuntimeError):
+    def __init__(self, operation: str, expected: int, actual: int):
+        self.operation = operation
+        self.expected = expected
+        self.actual = actual
+        super().__init__(f"{operation} affected {actual} rows, expected {expected}")
+
+
 class Firm(NamedTuple):
     id: int
     uuid: UUID
@@ -40,7 +48,7 @@ def update_balances(connection: Connection, changes: dict[int, int]) -> None:
         (list(changes), list(changes.values())),
     )
     if result.rowcount != len(changes):
-        raise RuntimeError("Unexpected number of updated balances")
+        raise UnexpectedRowCount("update_balances", len(changes), result.rowcount)
 
 
 def insert_payments(connection: Connection, batch: PaymentBatch, firms: dict[UUID, Firm]) -> None:
@@ -59,4 +67,4 @@ def insert_payments(connection: Connection, batch: PaymentBatch, firms: dict[UUI
         ),
     )
     if result.rowcount != len(batch.payments):
-        raise RuntimeError("Unexpected number of recorded payments")
+        raise UnexpectedRowCount("insert_payments", len(batch.payments), result.rowcount)

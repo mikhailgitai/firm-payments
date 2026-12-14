@@ -8,6 +8,7 @@ from psycopg_pool import PoolTimeout, TooManyRequests
 from ..events import log_event
 from ..json_request import UniqueKeysRoute
 from .batch import PaymentBatch
+from .repository import UnexpectedRowCount
 from .responses import BodyError, InvalidBatch, ServiceError
 from .service import CommitOutcomeUnknown, PaymentRejected, process_batch
 
@@ -30,7 +31,13 @@ router = APIRouter(route_class=UniqueKeysRoute)
             "content": {"text/plain": {"schema": {"type": "string"}}},
         },
         422: {"model": InvalidBatch, "description": "Validation errors or a rejected payment batch"},
-        500: {"model": ServiceError, "description": "Database failure or unknown commit outcome"},
+        500: {
+            "model": ServiceError,
+            "description": "Database failure, unknown commit outcome or unhandled server error",
+            "content": {
+                "text/plain": {"schema": {"type": "string"}, "example": "Internal Server Error"}
+            },
+        },
         503: {
             "model": ServiceError,
             "description": "Database busy, database timeout or Uvicorn concurrency limit reached",
@@ -56,8 +63,14 @@ def create_payments(batch: PaymentBatch, request: Request) -> Response:
         request.state.payment_reason = "commit_outcome_unknown"
         log_event(logging.ERROR, "commit_outcome_unknown", payments=len(batch.payments))
         raise HTTPException(500, detail={"code": "commit_outcome_unknown"}) from error
-    except psycopg.Error as error:
+    except (psycopg.Error, UnexpectedRowCount) as error:
         request.state.payment_reason = "database_error"
-        log_event(logging.ERROR, "database_error", sqlstate=error.sqlstate)
+        if isinstance(error, UnexpectedRowCount):
+            log_event(
+                logging.ERROR, "database_error", reason="unexpected_row_count",
+                operation=error.operation, expected_rows=error.expected, actual_rows=error.actual,
+            )
+        else:
+            log_event(logging.ERROR, "database_error", sqlstate=error.sqlstate)
         raise HTTPException(500, detail={"code": "database_error"}) from error
     return Response(status_code=201)

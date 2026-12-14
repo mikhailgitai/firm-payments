@@ -139,9 +139,14 @@ would fail without changing either balance.
   `lock_timeout` and `statement_timeout` independently. For example,
   `PGOPTIONS="-c lock_timeout=750"` limits lock waits to 750 ms and keeps
   the 5-second statement timeout.
-- Check `Content-Type` before parsing a `503` response. The application returns
-  JSON with `detail.code` set to `database_busy` for pool exhaustion or a
-  database timeout. Uvicorn can return `Service Unavailable` as `text/plain`
+- Check `Content-Type` before parsing `500` or `503` responses. If an update or
+  insert affects fewer rows than expected, the API rolls back the batch and returns
+  JSON with `detail.code` set to `database_error`. The corresponding log event
+  includes `operation`, `expected_rows` and `actual_rows`. An unhandled exception
+  can produce `Internal Server Error` as `text/plain`.
+- For pool exhaustion or a database timeout, the API returns `503` with
+  `detail.code` set to `database_busy` in JSON. Uvicorn can return the same
+  status with `Service Unavailable` as `text/plain`
   when it reaches its concurrency limit.
 
 ## Observability

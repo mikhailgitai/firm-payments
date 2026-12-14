@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+from contextlib import contextmanager
 from pathlib import Path
 
 import psycopg
@@ -50,6 +51,34 @@ def pool(database_url):
 @pytest.fixture
 def firms(db):
     return [row[0] for row in db.execute("SELECT uuid FROM firms ORDER BY id")]
+
+
+@pytest.fixture(
+    params=[
+        ("update_balances", "BEFORE UPDATE ON firms FOR EACH ROW WHEN (OLD.id = 2)"),
+        ("insert_payments", "BEFORE INSERT ON payments FOR EACH ROW WHEN (NEW.payee_firm_id = 2)"),
+    ],
+    ids=["short-update", "short-insert"],
+)
+def skipped_row(db, request):
+    operation, trigger = request.param
+
+    @contextmanager
+    def skip():
+        # PostgreSQL skips one row without raising a SQL error.
+        db.execute(f"""
+            CREATE FUNCTION test_skip_row() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                RETURN NULL;
+            END $$;
+            CREATE TRIGGER skip_one {trigger} EXECUTE FUNCTION test_skip_row()
+        """)
+        try:
+            yield operation
+        finally:
+            db.execute("DROP FUNCTION test_skip_row() CASCADE")
+
+    return skip()
 
 
 @pytest.fixture

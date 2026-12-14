@@ -39,6 +39,9 @@ def test_openapi_error_responses(client):
         body = responses[status]["content"]["application/json"]["schema"]
         assert body["$ref"] == f"#/components/schemas/{model}"
     assert "text/plain" in responses["413"]["content"]
+    fallback = responses["500"]["content"]["text/plain"]
+    assert fallback["schema"]["type"] == "string"
+    assert fallback["example"] == "Internal Server Error"
     busy = responses["503"]["content"]
     assert busy["text/plain"]["schema"]["type"] == "string"
     assert busy["text/plain"]["example"] == "Service Unavailable"
@@ -335,6 +338,28 @@ def test_lock_timeout_and_recovery(client, db, example, events):
         assert busy["reason"] == "LockNotAvailable"
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
     assert client.post("/v1/payments/bulk", json=example).status_code == 201
+
+
+def test_incomplete_write_is_database_error(client, db, example, events, skipped_row):
+    with skipped_row as operation:
+        response = client.post("/v1/payments/bulk", json=example)
+        assert response.status_code == 500
+        assert response.headers["content-type"] == "application/json"
+        assert response.json() == {"detail": {"code": "database_error"}}
+        assert_seed_unchanged(db)
+        event, = events()
+        assert (event["status"], event["outcome"], event["reason"]) == (
+            500, "server_error", "database_error",
+        )
+        failure, = events("database_error")
+        assert failure["request_id"] == event["request_id"] == response.headers["X-Request-ID"]
+        assert failure["reason"] == "unexpected_row_count"
+        assert failure["operation"] == operation
+        assert (failure["expected_rows"], failure["actual_rows"]) == (3, 2)
+        assert not events("batch_committed")
+
+    assert client.post("/v1/payments/bulk", json=example).status_code == 201
+    assert db.execute("SELECT count(*) FROM payments").fetchone() == (3,)
 
 
 def test_confirmed_commit_rejection_is_database_error(client, db, example, events):
