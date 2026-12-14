@@ -7,6 +7,8 @@ from app.payments import repository
 from app.payments.batch import PaymentBatch
 from app.payments.service import PaymentRejected, process_batch
 
+from .db_state import snapshot
+
 
 def make_batch(payer, *payments):
     return PaymentBatch.model_validate({
@@ -16,14 +18,6 @@ def make_batch(payer, *payments):
             for payee, amount, description in payments
         ],
     })
-
-
-def snapshot(db):
-    balances = db.execute("SELECT balance_cents FROM firms ORDER BY id").fetchall()
-    payments = db.execute(
-        "SELECT payer_firm_id, payee_firm_id, amount_cents, description FROM payments ORDER BY id"
-    ).fetchall()
-    return [row[0] for row in balances], payments
 
 
 def test_spend_entire_balance_and_keep_each_entry(db, pool, firms):

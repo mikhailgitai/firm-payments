@@ -5,6 +5,8 @@ import httpx2
 import psycopg
 import pytest
 
+from .db_state import snapshot
+
 
 def send_payment(server, payer, payee, amount):
     return httpx2.post(
@@ -56,10 +58,7 @@ def run_contending_transfers(database_url, db, first_payment, second_payment):
         second_response = second.result(timeout=10)
 
     assert first_response.status_code == 201, first_response.text
-    balances = [row[0] for row in db.execute("SELECT balance_cents FROM firms ORDER BY id")]
-    payments = db.execute(
-        "SELECT payer_firm_id, payee_firm_id, amount_cents, description FROM payments ORDER BY id"
-    ).fetchall()
+    balances, payments = snapshot(db)
     assert sum(balances) == 20_000
     return second_response, balances, payments
 

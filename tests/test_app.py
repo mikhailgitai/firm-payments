@@ -11,12 +11,21 @@ from psycopg import sql
 
 from app.main import create_app
 
+from .db_state import read_balances, snapshot
+
 
 def assert_seed_unchanged(db):
-    assert db.execute("SELECT balance_cents FROM firms ORDER BY id").fetchall() == [
-        (5_000_000,), (50_000,), (200_000,),
+    assert snapshot(db) == ([5_000_000, 50_000, 200_000], [])
+
+
+def assert_example_committed_once(db):
+    balances, payments = snapshot(db)
+    assert balances == [3_674_875, 170_075, 1_405_050]
+    assert payments == [
+        (1, 3, 625_000, "Overflow returns, August 2026"),
+        (1, 3, 580_050, "Amended returns, August 2026"),
+        (1, 2, 120_075, "Bookkeeping cleanup, 3 clients"),
     ]
-    assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
 
 
 def test_openapi(client):
@@ -49,6 +58,7 @@ def test_swagger_examples_are_runnable(client, db, example):
     assert response.json()["detail"]["code"] == "insufficient_funds"
     assert_seed_unchanged(db)
     assert client.post(path, json=examples["valid"]["value"]).status_code == 201
+    assert_example_committed_once(db)
 
 
 def test_demo_amounts_match_seed_swagger_and_readme(client, db):
@@ -82,10 +92,9 @@ def test_repeating_example_exhausts_demo_balance(client, db, example):
     response = client.post(path, json=example)
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "insufficient_funds"
-    assert db.execute("SELECT balance_cents FROM firms ORDER BY id").fetchall() == [
-        (1_024_625,), (410_225,), (3_815_150,),
-    ]
-    assert db.execute("SELECT count(*) FROM payments").fetchone() == (9,)
+    balances, payments = snapshot(db)
+    assert balances == [1_024_625, 410_225, 3_815_150]
+    assert len(payments) == 9
 
 
 def test_openapi_error_responses(client):
@@ -114,16 +123,7 @@ def test_original_request(client, db, example):
     response = client.post("/v1/payments/bulk", json=example)
     assert response.status_code == 201
     assert response.content == b""
-    assert db.execute("SELECT balance_cents FROM firms ORDER BY id").fetchall() == [
-        (3_674_875,), (170_075,), (1_405_050,),
-    ]
-    assert db.execute(
-        "SELECT payer_firm_id, payee_firm_id, amount_cents, description FROM payments ORDER BY id"
-    ).fetchall() == [
-        (1, 3, 625_000, "Overflow returns, August 2026"),
-        (1, 3, 580_050, "Amended returns, August 2026"),
-        (1, 2, 120_075, "Bookkeeping cleanup, 3 clients"),
-    ]
+    assert_example_committed_once(db)
 
 
 @pytest.mark.parametrize(
@@ -210,9 +210,7 @@ def test_identical_payment_objects_remain_valid(client, db, example):
     response = client.post("/v1/payments/bulk", json=example)
     assert response.status_code == 201
     assert db.execute("SELECT amount_cents FROM payments").fetchall() == [(625_000,), (625_000,)]
-    assert db.execute("SELECT balance_cents FROM firms ORDER BY id").fetchall() == [
-        (3_750_000,), (50_000,), (1_450_000,),
-    ]
+    assert read_balances(db) == [3_750_000, 50_000, 1_450_000]
 
 
 @pytest.mark.parametrize(
@@ -229,7 +227,7 @@ def test_invalid_values_do_not_break_error_response(client, db, example, field, 
     error = response.json()["detail"][0]
     assert error["loc"] == ["body", "payments", 0, field]
     assert set(error) == {"type", "loc", "msg"}
-    assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
+    assert_seed_unchanged(db)
 
 
 def test_unreadable_integer_rejected_before_validation(client, db, example):
@@ -263,9 +261,7 @@ def test_full_batch_at_body_limit(client, db, example):
     assert db.execute(
         "SELECT count(*) FROM payments WHERE description = %s", (description,)
     ).fetchone() == (1000,)
-    assert db.execute("SELECT balance_cents FROM firms ORDER BY id").fetchall() == [
-        (4_999_000,), (50_000,), (201_000,),
-    ]
+    assert read_balances(db) == [4_999_000, 50_000, 201_000]
 
 
 @pytest.mark.parametrize("streamed", [False, True])
@@ -362,10 +358,7 @@ def test_payment_writer_needs_no_history_access(db, role_client, example):
     assert client.get("/ready").status_code == 204
     assert_seed_unchanged(db)
     assert client.post("/v1/payments/bulk", json=example).status_code == 201
-    assert db.execute("SELECT balance_cents FROM firms ORDER BY id").fetchall() == [
-        (3_674_875,), (170_075,), (1_405_050,),
-    ]
-    assert db.execute("SELECT count(*) FROM payments").fetchone() == (3,)
+    assert_example_committed_once(db)
 
 
 def test_pool_timeout_and_recovery(client, db, example):
@@ -378,9 +371,10 @@ def test_pool_timeout_and_recovery(client, db, example):
         assert response.status_code == 503
         assert response.headers["content-type"].startswith("application/json")
         assert response.json()["detail"]["code"] == "database_busy"
-    assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
+    assert_seed_unchanged(db)
     assert client.get("/ready").status_code == 204
     assert client.post("/v1/payments/bulk", json=example).status_code == 201
+    assert_example_committed_once(db)
 
 
 def test_lock_timeout_and_recovery(client, db, example, events):
@@ -395,8 +389,9 @@ def test_lock_timeout_and_recovery(client, db, example, events):
         busy, = events("database_busy")
         assert busy["request_id"] == event["request_id"] == response.headers["X-Request-ID"]
         assert busy["reason"] == "LockNotAvailable"
-    assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
+    assert_seed_unchanged(db)
     assert client.post("/v1/payments/bulk", json=example).status_code == 201
+    assert_example_committed_once(db)
 
 
 def test_incomplete_write_is_database_error(client, db, example, events, skipped_row):
@@ -418,7 +413,7 @@ def test_incomplete_write_is_database_error(client, db, example, events, skipped
         assert not events("batch_committed")
 
     assert client.post("/v1/payments/bulk", json=example).status_code == 201
-    assert db.execute("SELECT count(*) FROM payments").fetchone() == (3,)
+    assert_example_committed_once(db)
 
 
 def test_confirmed_commit_rejection_is_database_error(client, db, example, events):
@@ -445,7 +440,7 @@ def test_confirmed_commit_rejection_is_database_error(client, db, example, event
         db.execute("DROP FUNCTION test_reject_commit() CASCADE")
 
     assert client.post("/v1/payments/bulk", json=example).status_code == 201
-    assert db.execute("SELECT count(*) FROM payments").fetchone() == (3,)
+    assert_example_committed_once(db)
 
 
 def test_lost_commit_acknowledgement_does_not_repeat_batch(client, db, example, monkeypatch, events):
@@ -466,5 +461,4 @@ def test_lost_commit_acknowledgement_does_not_repeat_batch(client, db, example, 
     unknown, = events("commit_outcome_unknown")
     assert unknown["request_id"] == event["request_id"] == response.headers["X-Request-ID"]
     assert unknown["payments"] == len(example["payments"])
-    assert db.execute("SELECT count(*) FROM payments").fetchone() == (3,)
-    assert db.execute("SELECT balance_cents FROM firms WHERE id=1").fetchone() == (3_674_875,)
+    assert_example_committed_once(db)
