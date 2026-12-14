@@ -17,7 +17,10 @@ dependencies = [
 test = ["coverage>=7.10,<8", "httpx2>=2,<3", "pytest>=8,<10"]
 
 [tool.setuptools.packages.find]
-include = ["app*"]
+include = ["app*", "examples"]
+
+[tool.setuptools.package-data]
+examples = ["*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

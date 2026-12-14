@@ -20,6 +20,11 @@ docker compose up --build --wait
 Open [Swagger UI](http://localhost:8000/docs) or use curl. To change the host port,
 set `API_PORT` in `.env` and adjust the URL. Start with a fresh demo database.
 
+In Swagger UI, expand `POST /v1/payments/bulk` and click **Try it out**.
+Choose an example from the dropdown and click **Execute**. Both examples
+use the seeded firms. Each click sends a real request, just like the curl
+commands below. Run the successful batch only once.
+
 ### Reject a batch that exceeds the balance by one cent
 
 Pinecrest has $50,000.00. It can cover either invoice on its own, but the

@@ -1,7 +1,10 @@
+import json
 import logging
+from pathlib import Path
+from typing import Annotated
 
 import psycopg
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Body, HTTPException, Request, Response
 from psycopg.errors import DeadlockDetected, LockNotAvailable, QueryCanceled
 from psycopg_pool import PoolTimeout, TooManyRequests
 
@@ -14,6 +17,17 @@ from .service import CommitOutcomeUnknown, PaymentRejected, process_batch
 
 BULK_PATH = "/v1/payments/bulk"
 router = APIRouter(route_class=UniqueKeysRoute)
+EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
+BatchBody = Annotated[PaymentBatch, Body(openapi_examples={
+    "valid": {
+        "summary": "Pay three invoices (201)",
+        "value": json.loads((EXAMPLES / "request.json").read_text(encoding="utf-8")),
+    },
+    "insufficient_funds": {
+        "summary": "Exceed the starting balance by one cent (422)",
+        "value": json.loads((EXAMPLES / "insufficient-funds.json").read_text(encoding="utf-8")),
+    },
+})]
 
 
 @router.post(
@@ -47,7 +61,7 @@ router = APIRouter(route_class=UniqueKeysRoute)
         },
     },
 )
-def create_payments(batch: PaymentBatch, request: Request) -> Response:
+def create_payments(batch: BatchBody, request: Request) -> Response:
     if request.query_params:
         raise HTTPException(400, detail="This endpoint accepts no query parameters")
     try:

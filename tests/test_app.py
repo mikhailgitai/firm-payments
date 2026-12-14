@@ -1,5 +1,6 @@
 import json
 from contextlib import ExitStack, contextmanager
+from pathlib import Path
 from uuid import uuid4
 
 import psycopg
@@ -27,6 +28,23 @@ def test_openapi(client):
     assert properties["description"]["maxLength"] == 256
     for model in ("Payment", "PaymentBatch"):
         assert schema["components"]["schemas"][model]["additionalProperties"] is False
+
+
+def test_swagger_examples_are_runnable(client, db, example):
+    schema = client.get("/openapi.json").json()
+    path = "/v1/payments/bulk"
+    body = schema["paths"][path]["post"]["requestBody"]
+    examples = body["content"]["application/json"]["examples"]
+    assert next(iter(examples)) == "valid"
+    assert examples["valid"]["value"] == example
+    rejected = examples["insufficient_funds"]["value"]
+    assert rejected == json.loads(Path("examples/insufficient-funds.json").read_text())
+
+    response = client.post(path, json=rejected)
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "insufficient_funds"
+    assert_seed_unchanged(db)
+    assert client.post(path, json=examples["valid"]["value"]).status_code == 201
 
 
 def test_openapi_error_responses(client):
