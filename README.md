@@ -45,25 +45,26 @@ manual demo is running.
 
 ## Run the example
 
-From the repository root, start the demo with Docker Compose v2 or newer.
-PostgreSQL loads the schema and example firms when it creates the volume.
-Compose waits for `GET /ready`. The probe checks that the transaction allows
-writes and that the database role can read firm IDs, UUIDs and balances,
-update balances and insert all four payment fields. It checks column privileges
-without changing data or requiring read access to payment history.
-It returns `204` on success and `503` if a check fails.
+From the repository root, build the current API and start the demo.
 
 ```sh
 docker compose up --build --wait
 ```
 
-Open [Swagger UI](http://localhost:8000/docs) or use curl. To change the host port,
-set `API_PORT` in `.env` and adjust the URL. Start with a fresh demo database.
+Compose waits for `GET /ready`. The probe checks that the database allows
+writes and that the API can read firms, update balances and insert payments.
+It returns `204` or `503` without changing data or reading payment history.
 
-In Swagger UI, expand `POST /v1/payments/bulk` and click **Try it out**.
-Choose an example from the dropdown and click **Execute**. Both examples
-use the seeded firms. Each click sends a real request, just like the curl
-commands below. Run the successful batch only once.
+Use [Swagger UI](http://localhost:8000/docs) or the curl commands below.
+In Swagger UI, expand **Payments → POST /v1/payments/bulk**, click **Try it out**,
+choose an example and click **Execute**. Try the insufficient funds example
+first, then submit the successful batch once.
+
+**The demo keeps its balances across restarts and rebuilds.** PostgreSQL
+loads the sample firms only when it creates the volume. Each successful
+request debits Pinecrest again. After three batches of `$13,251.25` each,
+the remaining `$10,246.25` cannot cover another batch. Use `./verify.sh`
+for a fresh run that leaves your demo data intact.
 
 ### Reject a batch that exceeds the balance by one cent
 
@@ -98,8 +99,20 @@ payments. The service credits its balance once for the combined 1,205,050 cents.
 | Lopez Bookkeeping | 50,000 | 170,075 |
 | Nair Tax Services | 200,000 | 1,405,050 |
 
-Use `docker compose down` to stop the demo. To start over with fresh sample data,
-use `docker compose down --volumes` only if you want to delete the demo database.
+Use `docker compose down` to stop the demo and keep the data. To start over,
+`docker compose down --volumes` **deletes the demo database**. Run the
+startup command again to load the sample firms.
+
+### Optional settings
+
+See [`.env.example`](.env.example) for settings. Set `API_PORT` in `.env` to
+change the host port and adjust the URLs above. The demo passes `PGOPTIONS`
+to the API container. By default, lock waits time out after 2 seconds and
+SQL statements after 5 seconds.
+
+To limit lock waits to 750 ms and keep the 5-second statement timeout,
+add `PGOPTIONS="-c lock_timeout=750"` to `.env` and run `docker compose up --wait`.
+An exported shell variable overrides the corresponding value in `.env`.
 
 ## Run the tests
 
@@ -197,12 +210,9 @@ would fail without changing either balance.
   omits rejected values so that invalid Unicode or numbers won't break the
   error response. An object contains a business rejection with a `message`
   and a `code` such as `insufficient_funds`, `firm_not_found` or `balance_overflow`.
-- Each process can use up to 10 database connections with 20 queued waiters.
-  The demo allows 2 seconds to acquire a connection, 2 seconds per lock wait
-  and 5 seconds per SQL statement. The API reads `PGOPTIONS` so you can set
-  `lock_timeout` and `statement_timeout` independently. For example,
-  `PGOPTIONS="-c lock_timeout=750"` limits lock waits to 750 ms and keeps
-  the 5-second statement timeout.
+- Each process allows up to 10 database connections and 20 queued waiters.
+  Acquiring a connection times out after 2 seconds. You can configure
+  [lock and statement timeouts](#optional-settings) independently.
 - Check `Content-Type` before parsing `500` or `503` responses. If an update or
   insert affects fewer rows than expected, the API rolls back the batch and returns
   JSON with `detail.code` set to `database_error`. The corresponding log event
@@ -253,60 +263,16 @@ the caller and verify permission to debit that firm before processing a request.
 
 ## How AI was used
 
-I used ChatGPT to compare the implementation options and challenge the locking
-strategy. I asked Codex to implement the agreed plan in separate commits.
-Codex wrote the service and ran the tests. ChatGPT reviewed the wording of this
-README and, in a separate chat, reviewed the implementation at `98cc19f`.
-Codex reproduced the three findings and tested the fixes.
+I chose Python and synchronous FastAPI after comparing the alternatives
+with ChatGPT. I asked Codex to implement the plan in separate commits
+and test what happens when two API instances try to spend the same balance.
+ChatGPT reviewed the implementation. Codex reproduced the issues and
+tested the fixes.
 
-After publication, ChatGPT reviewed `0d18f85` from the public repository.
-In a separate Codex session I requested another review of `0d18f85`, then
-asked Codex to implement the fixes and review `574b17b` again. The same
-session covers the follow-up tests and changes, including the experiment
-that removed `ORDER BY id` from a disposable copy.
-
-I asked Codex to review `897ae19` and fix two issues it found. Codex tested
-`/ready` and payment requests with restricted PostgreSQL roles, then checked
-the timeouts on pooled connections with different `PGOPTIONS` settings.
-
-Codex measured coverage at `eeed4e0`. Three extra cases covered the remaining
-lines and branches, but the tests still passed when Codex changed `>` to
-`>=` in the balance limit check on a temporary copy. A fourth case caught
-that change. I asked Codex to add all four cases and run coverage in CI.
-
-I asked Codex to check what the logs showed for successful and failed
-requests at `3470647`. Codex added request timing, rejection reasons and
-request IDs, then matched 226 HTTP responses to events from two API
-processes in a disposable test environment.
-
-In the final review of `4839bc7`, Codex used PostgreSQL triggers to skip
-one balance update or payment insert. Both batches rolled back, but the
-API returned plain text where clients expected JSON. I asked Codex to fix
-the response and the log labels for the built-in documentation pages.
-Codex verified the JSON errors and rollbacks over HTTP, then matched
-the route labels to requests on both API instances.
-
-I asked Codex to try the demo at `6125505` and make it easier to verify.
-Codex added two examples to Swagger UI and set up CI to run `./verify.sh`.
-It ran the check twice alongside an existing demo and confirmed that the
-original balances and payments stayed the same. In separate copies, the
-check caught a one-cent error in the seed and a `422` with the wrong reason.
-
-- [Codex conversations](ai/codex.json)
-- [ChatGPT design and planning discussion](ai/chatgpt.json)
-- [ChatGPT README review](ai/chatgpt-review.json)
-- [Independent code review](ai/review-98cc19f/chatgpt.json) and [the exact attachment](ai/review-98cc19f/firm-payments-98cc19f.txt)
-- [ChatGPT review of the public repository at 0d18f85](ai/review-0d18f85/chatgpt.json)
-
-The Codex transcript contains the user messages and visible replies, including
-progress updates, through the latest archive snapshot. The ChatGPT files pair
-the submitted prompts with the responses as displayed in the chat.
-
-For this public copy, I removed local paths, browser profile names and private
-chat links from the transcripts. The public Git history uses a GitHub email
-alias, so the commit IDs differ. The reviewed snapshot `98cc19f` corresponds
-to [1a1b156](https://github.com/mikhailgitai/firm-payments/commit/1a1b156eb8c6ed99ae2731bac0da6f062b28ebed).
-The review attachment is unchanged.
+The [AI archive](ai/README.md) includes the [Codex transcript](ai/codex.json),
+[ChatGPT discussions](ai/chatgpt.json) and a record of the reviews.
+The public transcripts omit local paths, browser profile names and private
+chat links.
 
 ## Time and self-assessment
 
