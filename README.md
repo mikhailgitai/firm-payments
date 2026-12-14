@@ -256,6 +256,12 @@ the response and the log labels for the built-in documentation pages.
 Codex verified the JSON errors and rollbacks over HTTP, then matched
 the route labels to requests on both API instances.
 
+I asked Codex to try the demo at `6125505` and make it easier to verify.
+Codex added two examples to Swagger UI and set up CI to run `./verify.sh`.
+It ran the check twice alongside an existing demo and confirmed that the
+original balances and payments stayed the same. In separate copies, the
+check caught a one-cent error in the seed and a `422` with the wrong reason.
+
 - [Codex conversations](ai/codex.json)
 - [ChatGPT design and planning discussion](ai/chatgpt.json)
 - [ChatGPT README review](ai/chatgpt-review.json)
@@ -274,7 +280,7 @@ The review attachment is unchanged.
 
 ## Time and self-assessment
 
-**Time spent.** About 2 hours and 43 minutes in recorded AI sessions through
+**Time spent.** About 2 hours and 52 minutes in recorded AI sessions through
 the latest snapshot. The [timing log](ai/implementation-time.json) counts
 ChatGPT consultations within Codex sessions once. It excludes time between
 sessions, offline work and the push and CI run for this snapshot.

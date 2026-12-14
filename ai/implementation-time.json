@@ -1,6 +1,6 @@
 {
   "start_utc": "2026-12-13T21:37:25+00:00",
-  "recorded_utc": "2026-12-14T00:19:18.809905+00:00",
+  "recorded_utc": "2026-12-14T00:31:17.574710+00:00",
   "implementation_elapsed_seconds": 1119,
   "earlier_codex_turns_including_consultations_seconds": 2142,
   "commits_before_snapshot": [
@@ -45,7 +45,12 @@
     "2026-12-14T01:02:25+01:00 docs: explain request correlation, success rates and latency measurements",
     "2026-12-14T01:03:12+01:00 docs: record the AI observability review, implementation and timing",
     "2026-12-14T01:17:13+01:00 fix: return structured database errors for incomplete payment writes",
-    "2026-12-14T01:18:29+01:00 fix: label FastAPI documentation routes in request logs"
+    "2026-12-14T01:18:29+01:00 fix: label FastAPI documentation routes in request logs",
+    "2026-12-14T01:19:22+01:00 docs: archive the final AI review, fixes and session time",
+    "2026-12-14T01:27:02+01:00 docs: demonstrate a batch that exceeds the payer balance by one cent",
+    "2026-12-14T01:28:19+01:00 feat: load both runnable Swagger examples from the demo requests",
+    "2026-12-14T01:30:34+01:00 test: verify both demo batches over HTTP against isolated PostgreSQL",
+    "2026-12-14T01:31:01+01:00 ci: verify the demo configuration before running the coverage suite"
   ],
   "initial_snapshot_utc": "2026-12-13T21:55:44+00:00",
   "implementation_end_utc": "2026-12-13T21:56:04.356000+00:00",
@@ -59,7 +64,7 @@
     "end_utc": "2026-12-13T22:11:12.911000+00:00",
     "elapsed_seconds": 343
   },
-  "total_elapsed_seconds": 9788,
+  "total_elapsed_seconds": 10321,
   "ci_and_publication": {
     "start_utc": "2026-12-13T22:13:29.471000+00:00",
     "end_utc": "2026-12-13T22:22:16.225000+00:00",
@@ -136,12 +141,22 @@
       "end_utc": "2026-12-14T00:13:00.566000+00:00",
       "elapsed_seconds": 432
     },
-    "final_review_fixes_through_snapshot": {
+    "final_review_fixes_push_and_ci": {
       "start_utc": "2026-12-14T00:13:09.486000+00:00",
-      "end_utc": "2026-12-14T00:19:18.809905+00:00",
-      "elapsed_seconds": 369
+      "end_utc": "2026-12-14T00:20:46.931000+00:00",
+      "elapsed_seconds": 457
+    },
+    "demo_review_6125505": {
+      "start_utc": "2026-12-14T00:21:47.774000+00:00",
+      "end_utc": "2026-12-14T00:23:47.878000+00:00",
+      "elapsed_seconds": 120
+    },
+    "demo_verification_through_snapshot": {
+      "start_utc": "2026-12-14T00:25:52.092000+00:00",
+      "end_utc": "2026-12-14T00:31:17.574710+00:00",
+      "elapsed_seconds": 325
     }
   },
-  "latest_archived_message_utc": "2026-12-14T00:19:18.372Z",
+  "latest_archived_message_utc": "2026-12-14T00:31:12.936Z",
   "scope": "Elapsed time in recorded sessions through recorded_utc. ChatGPT consultations during Codex turns count once. Excludes gaps between turns, offline work and the push and CI run for this snapshot."
 }
