@@ -3,6 +3,20 @@
 One firm can pay several others in a single request to `POST /v1/payments/bulk`.
 The service either records every payment and updates every balance, or rolls back the batch.
 
+## Verify the demo
+
+From the repository root, run this with Docker Compose v2 or newer and curl.
+
+```sh
+./verify.sh
+```
+
+The script starts `compose.yaml` on a free local port, sends both examples over
+HTTP and checks the resulting payments and balances in PostgreSQL. Expect
+`8/8 checks passed` and exit code 0. A failed check exits with a nonzero code.
+Each run removes its own containers and volume. You can repeat it while the
+manual demo is running.
+
 ## Run the example
 
 From the repository root, start the demo with Docker Compose v2 or newer.
