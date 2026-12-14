@@ -85,6 +85,7 @@ def test_rejected_request(client, db, example, change, code, events):
     assert response.status_code == 422
     event, = events()
     assert event["outcome"] == ("business_rejected" if code else "validation_error")
+    assert event["request_id"] == response.headers["X-Request-ID"]
     assert event["reason"] == code
     if code:
         assert response.json()["detail"]["code"] == code
@@ -216,6 +217,7 @@ def test_oversized_request_rejected_before_payment(client, db, example, streamed
     assert response.status_code == 413
     event, = events()
     assert (event["status"], event["route"]) == (413, "/v1/payments/bulk")
+    assert event["request_id"] == response.headers["X-Request-ID"]
     assert_seed_unchanged(db)
 
 
@@ -328,6 +330,9 @@ def test_lock_timeout_and_recovery(client, db, example, events):
         event, = events()
         assert event["status"] == 503 and event["duration_ms"] >= 1900
         assert (event["outcome"], event["reason"]) == ("server_error", "database_busy")
+        busy, = events("database_busy")
+        assert busy["request_id"] == event["request_id"] == response.headers["X-Request-ID"]
+        assert busy["reason"] == "LockNotAvailable"
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (0,)
     assert client.post("/v1/payments/bulk", json=example).status_code == 201
 
@@ -348,6 +353,9 @@ def test_confirmed_commit_rejection_is_database_error(client, db, example, event
         assert response.json() == {"detail": {"code": "database_error"}}
         event, = events()
         assert event["reason"] == "database_error"
+        failure, = events("database_error")
+        assert failure["request_id"] == event["request_id"] == response.headers["X-Request-ID"]
+        assert failure["sqlstate"] == "40001"
         assert_seed_unchanged(db)
     finally:
         db.execute("DROP FUNCTION test_reject_commit() CASCADE")
@@ -371,5 +379,7 @@ def test_lost_commit_acknowledgement_does_not_repeat_batch(client, db, example, 
     assert response.json()["detail"]["code"] == "commit_outcome_unknown"
     event, = events()
     assert event["reason"] == "commit_outcome_unknown"
+    unknown, = events("commit_outcome_unknown")
+    assert unknown["request_id"] == event["request_id"] == response.headers["X-Request-ID"]
     assert db.execute("SELECT count(*) FROM payments").fetchone() == (3,)
     assert db.execute("SELECT balance_cents FROM firms WHERE id=1").fetchone() == (3_674_875,)

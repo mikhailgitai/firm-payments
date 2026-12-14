@@ -1,21 +1,22 @@
-import json
 import logging
 import os
 from contextlib import asynccontextmanager
 from time import monotonic
+from uuid import uuid4
 
 import psycopg
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import MutableHeaders
 from starlette.types import Message, Receive, Scope, Send
 
 from .database import create_pool, payment_database_ready
+from .events import log_event, request_id
 from .payments.router import BULK_PATH, router
 
 MAX_BODY_BYTES = 4 * 1024 * 1024
-logger = logging.getLogger("uvicorn.error")
 
 
 def response_outcome(status: int, reason: str | None) -> str:
@@ -38,12 +39,14 @@ class ObservedAPI(FastAPI):
             return
 
         started = monotonic()
+        identifier = uuid4().hex
         status: int
 
         async def send_and_measure(message: Message) -> None:
             nonlocal status
             if message["type"] == "http.response.start":
                 status = message["status"]
+                MutableHeaders(scope=message)["X-Request-ID"] = identifier
             await send(message)
             if message["type"] == "http.response.body" and not message.get("more_body", False):
                 # Content-Length can trigger a 413 before route matching.
@@ -51,17 +54,19 @@ class ObservedAPI(FastAPI):
                 if scope["path"] == BULK_PATH:
                     route = BULK_PATH
                 reason = scope.get("state", {}).get("payment_reason")
-                logger.info(json.dumps({
-                    "event": "request_completed",
-                    "method": scope["method"],
-                    "route": route,
-                    "status": status,
-                    "outcome": response_outcome(status, reason),
-                    "reason": reason,
-                    "duration_ms": round((monotonic() - started) * 1000, 3),
-                }))
+                log_event(
+                    logging.INFO, "request_completed",
+                    method=scope["method"], route=route, status=status,
+                    outcome=response_outcome(status, reason), reason=reason,
+                    duration_ms=round((monotonic() - started) * 1000, 3),
+                )
 
-        await super().__call__(scope, receive, send_and_measure)
+        # FastAPI copies the context into the synchronous payment worker.
+        token = request_id.set(identifier)
+        try:
+            await super().__call__(scope, receive, send_and_measure)
+        finally:
+            request_id.reset(token)
 
 
 @asynccontextmanager

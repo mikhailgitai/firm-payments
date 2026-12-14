@@ -5,11 +5,10 @@ from uuid import UUID
 from psycopg import OperationalError
 from psycopg_pool import ConnectionPool
 
+from ..events import log_event
 from . import repository
 from .batch import PaymentBatch
 from .money import MAX_CENTS
-
-logger = logging.getLogger("uvicorn.error")
 
 
 class CommitOutcomeUnknown(Exception):
@@ -59,8 +58,10 @@ def process_batch(pool: ConnectionPool, batch: PaymentBatch) -> None:
                 raise CommitOutcomeUnknown from error
             raise
 
-    logger.info(
-        "event=batch_committed payments=%d firms=%d pool_ms=%.1f lock_query_ms=%.1f transaction_ms=%.1f",
-        len(batch.payments), len(changes), (acquired - started) * 1000,
-        (locked - acquired) * 1000, (monotonic() - acquired) * 1000,
+    log_event(
+        logging.INFO, "batch_committed",
+        payments=len(batch.payments), firms=len(changes),
+        pool_ms=round((acquired - started) * 1000, 3),
+        lock_query_ms=round((locked - acquired) * 1000, 3),
+        transaction_ms=round((monotonic() - acquired) * 1000, 3),
     )

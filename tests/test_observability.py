@@ -1,9 +1,13 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from uuid import UUID
 
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 
 from app.main import create_app
+from app.payments import router
 
 
 def test_completion_events_exclude_request_data(client, db, example, events):
@@ -26,7 +30,40 @@ def test_completion_events_exclude_request_data(client, db, example, events):
     for value in (
         "query-secret", "path-secret", example["payer_firm_uuid"], *example["payments"][0].values(),
     ):
-        assert value not in json.dumps(records)
+        assert value not in json.dumps(records + events("batch_committed"))
+
+
+def test_concurrent_requests_correlate_responses_and_worker_logs(
+    client, db, example, events, monkeypatch,
+):
+    rendezvous = Barrier(2, timeout=5)
+    process = router.process_batch
+
+    def overlap(pool, batch):
+        rendezvous.wait()
+        process(pool, batch)
+
+    def submit(size):
+        response = client.post(
+            "/v1/payments/bulk",
+            json={**example, "payments": example["payments"][:size]},
+            headers={"X-Request-ID": "caller-supplied"},
+        )
+        assert response.status_code == 201
+        return response.headers["X-Request-ID"]
+
+    monkeypatch.setattr(router, "process_batch", overlap)
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        first, second = workers.map(submit, [1, 3])
+    assert first != second
+    assert all(UUID(value).version == 4 for value in (first, second))
+    assert sorted(e["request_id"] for e in events()) == sorted([first, second])
+    commits = events("batch_committed")
+    assert len(commits) == 2
+    assert {e["request_id"]: e["payments"] for e in commits} == {first: 1, second: 3}
+    for event in commits:
+        assert event["pool_ms"] >= 0
+        assert event["transaction_ms"] >= event["lock_query_ms"] >= 0
 
 
 def test_balance_overflow_logs_only_the_business_code(client, db, example, events):
@@ -69,4 +106,5 @@ def test_unhandled_error_still_logs_one_response(events):
     assert response.status_code == 500
     event, = events()
     assert event["status"] == 500
+    assert event["request_id"] == response.headers["X-Request-ID"]
     assert "internal detail" not in json.dumps(event)

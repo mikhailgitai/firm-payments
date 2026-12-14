@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from psycopg.errors import DeadlockDetected, LockNotAvailable, QueryCanceled
 from psycopg_pool import PoolTimeout, TooManyRequests
 
+from ..events import log_event
 from ..json_request import UniqueKeysRoute
 from .batch import PaymentBatch
 from .responses import BodyError, InvalidBatch, ServiceError
@@ -12,7 +13,6 @@ from .service import CommitOutcomeUnknown, PaymentRejected, process_batch
 
 BULK_PATH = "/v1/payments/bulk"
 router = APIRouter(route_class=UniqueKeysRoute)
-logger = logging.getLogger("uvicorn.error")
 
 
 @router.post(
@@ -50,14 +50,14 @@ def create_payments(batch: PaymentBatch, request: Request) -> Response:
         raise HTTPException(422, detail={"code": error.code, "message": str(error)}) from error
     except (PoolTimeout, TooManyRequests, LockNotAvailable, QueryCanceled, DeadlockDetected) as error:
         request.state.payment_reason = "database_busy"
-        logger.warning("event=database_busy reason=%s", type(error).__name__)
+        log_event(logging.WARNING, "database_busy", reason=type(error).__name__)
         raise HTTPException(503, detail={"code": "database_busy"}) from error
     except CommitOutcomeUnknown as error:
         request.state.payment_reason = "commit_outcome_unknown"
-        logger.error("event=commit_outcome_unknown payments=%d", len(batch.payments))
+        log_event(logging.ERROR, "commit_outcome_unknown", payments=len(batch.payments))
         raise HTTPException(500, detail={"code": "commit_outcome_unknown"}) from error
     except psycopg.Error as error:
         request.state.payment_reason = "database_error"
-        logger.error("event=database_error sqlstate=%s", error.sqlstate)
+        log_event(logging.ERROR, "database_error", sqlstate=error.sqlstate)
         raise HTTPException(500, detail={"code": "database_error"}) from error
     return Response(status_code=201)
