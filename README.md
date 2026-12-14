@@ -144,6 +144,32 @@ would fail without changing either balance.
   database timeout. Uvicorn can return `Service Unavailable` as `text/plain`
   when it reaches its concurrency limit.
 
+## Observability
+
+Run `docker compose logs -f api` and look for the JSON message after the
+log level. The API generates a fresh `X-Request-ID` response header for each
+request, even if the caller supplies one. Match it to `request_id` in the
+request and database events. It has no effect on retries.
+
+Count one `request_completed` event per response. Filter by `method=POST`
+and `route=/v1/payments/bulk` across all instances in the same time window.
+Divide the number of `201` responses by this total for the success rate and
+the number of `5xx` responses by it for the server error rate. A `422` has
+either `outcome=validation_error` or `outcome=business_rejected` with a
+`reason` such as `insufficient_funds`.
+
+Use `duration_ms` for latency percentiles by outcome. Timing starts when
+the application receives the request and ends when it hands the last
+response chunk to Uvicorn.
+On success, `batch_committed` reports `pool_ms` separately from
+`transaction_ms`, which includes `lock_query_ms`. Track
+`commit_outcome_unknown` separately because the batch may have committed.
+
+The containers disable Uvicorn access logs to keep raw URLs out of the logs.
+Application events omit request bodies and query strings. Use the load
+balancer's logs for client-facing latency and requests that never reach
+the application, including Uvicorn's own concurrency-limit `503` responses.
+
 ## Remaining work
 
 If the database connection drops during commit, the service may not know
